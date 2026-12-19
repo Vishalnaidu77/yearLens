@@ -206,4 +206,18 @@ describe('YearLens API end-to-end integration', () => {
 
     await request(app).get(`/api/workspaces/${wsId}/story/export?format=html`).expect(409);
   });
+
+  it('allows CORS preflight OPTIONS requests from the deployed Vercel origin', async () => {
+    const store = new WorkspaceStore();
+    const app = createApp({ store, modelProvider: makeMockModelProvider() });
+
+    const preflight = await request(app)
+      .options('/api/workspaces')
+      .set('Origin', 'https://yearlens.vercel.app')
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'content-type')
+      .expect(204);
+
+    expect(preflight.headers['access-control-allow-origin']).toBe('https://yearlens.vercel.app');
+  });
 });

@@ -6,7 +6,9 @@ const app = createApp();
 
 const server = app.listen(config.port, () => {
   const aiStatus = isOpenRouterConfigured() ? `enabled (${config.openRouterModel})` : 'missing OPENROUTER_API_KEY';
-  console.log(`YearLens Backend running at http://localhost:${config.port} | OpenRouter: ${aiStatus}`);
+  console.log(
+    `YearLens Backend running on port ${config.port} | OpenRouter: ${aiStatus} | CORS: ${config.frontendOrigins.join(', ')}`
+  );
 });
 
 function shutdown(signal) {

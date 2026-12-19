@@ -6,7 +6,7 @@ dotenv.config();
 const EnvSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-  FRONTEND_ORIGIN: z.string().default('http://localhost:5173'),
+  FRONTEND_ORIGIN: z.string().default('http://localhost:5173,https://yearlens.vercel.app'),
   OPENROUTER_API_KEY: z.string().optional().default(''),
   OPENROUTER_BASE_URL: z.string().url().default('https://openrouter.ai/api/v1'),
   OPENROUTER_MODEL: z.string().min(1).default('google/gemini-2.5-flash'),
@@ -28,10 +28,15 @@ export function loadConfig(env = process.env) {
     throw new Error(`Invalid server configuration: ${details}`);
   }
   const data = parsed.data;
+  const envOrigins = data.FRONTEND_ORIGIN.split(',')
+    .map((o) => o.trim().replace(/^['"]|['"]$/g, '').replace(/\/+$/, ''))
+    .filter(Boolean);
+  const frontendOrigins = [...new Set([...envOrigins, 'https://yearlens.vercel.app'])];
+
   return {
     port: data.PORT,
     nodeEnv: data.NODE_ENV,
-    frontendOrigins: data.FRONTEND_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean),
+    frontendOrigins,
     openRouterApiKey: data.OPENROUTER_API_KEY.trim(),
     openRouterBaseUrl: data.OPENROUTER_BASE_URL,
     openRouterModel: data.OPENROUTER_MODEL,

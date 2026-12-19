@@ -19,18 +19,23 @@ export function createApp({ store = workspaceStore, modelProvider } = {}) {
   const app = express();
 
   app.disable('x-powered-by');
-  app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
   const allowedOrigins = new Set(config.frontendOrigins);
-  app.use(
-    cors({
-      origin(origin, cb) {
-        if (!origin || allowedOrigins.has(origin)) return cb(null, true);
-        return cb(new Error('CORS origin not allowed'));
-      },
-      credentials: false,
-    })
-  );
+  const corsOptions = {
+    origin(origin, cb) {
+      if (!origin) return cb(null, true);
+      const normalized = origin.trim().replace(/\/+$/, '');
+      if (allowedOrigins.has(normalized)) return cb(null, true);
+      return cb(null, false);
+    },
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: false,
+    optionsSuccessStatus: 204,
+  };
+  app.use(cors(corsOptions));
+  app.options(/.*/, cors(corsOptions));
 
   if (process.env.NODE_ENV !== 'test') {
     app.use(morgan('dev'));
