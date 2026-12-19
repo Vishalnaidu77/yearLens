@@ -28,11 +28,11 @@ export function PulseChart({ monthlyPulse = [] }) {
           aria-label="Monthly energy pulse chart showing highs, drains, and unrecorded months across the year"
         >
           {/* Baseline */}
-          <line x1="12" y1={baselineY} x2={svgWidth - 12} y2={baselineY} stroke="#cbc4b6" strokeWidth="1.5" />
-          <text x="12" y="20" fontSize="10" fill="#4e5853" fontWeight="600">
+          <line x1="12" y1={baselineY} x2={svgWidth - 12} y2={baselineY} stroke="var(--border-strong)" strokeWidth="1.5" />
+          <text x="12" y="20" fontSize="10" fill="var(--ink-secondary)" fontWeight="600">
             +5 Energizing
           </text>
-          <text x="12" y="190" fontSize="10" fill="#4e5853" fontWeight="600">
+          <text x="12" y="190" fontSize="10" fill="var(--ink-secondary)" fontWeight="600">
             -5 Draining
           </text>
 
@@ -47,7 +47,7 @@ export function PulseChart({ monthlyPulse = [] }) {
               item.dataCoverage === 'none'
                 ? 'transparent'
                 : score >= 1
-                  ? '#1e5245'
+                  ? 'var(--positive)'
                   : score <= -1
                     ? '#a6372a'
                     : '#9a520e';
@@ -70,7 +70,7 @@ export function PulseChart({ monthlyPulse = [] }) {
                 }}
               >
                 {/* Invisible click target */}
-                <rect x={idx * slotW + 2} y="24" width={slotW - 4} height="150" fill={isSelected ? 'rgba(30,82,69,0.08)' : 'transparent'} rx="8" />
+                <rect x={idx * slotW + 2} y="24" width={slotW - 4} height="150" fill={isSelected ? 'var(--forest-soft)' : 'transparent'} rx="8" />
 
                 {hasScore ? (
                   <rect x={x} y={y} width={barW} height={h} rx="6" fill={fill} />
@@ -81,8 +81,8 @@ export function PulseChart({ monthlyPulse = [] }) {
                     width={barW}
                     height="28"
                     rx="6"
-                    fill="#f2efe9"
-                    stroke="#cbc4b6"
+                    fill="var(--bg-subtle)"
+                    stroke="var(--border-strong)"
                     strokeDasharray="4 3"
                   />
                 )}
@@ -99,7 +99,7 @@ export function PulseChart({ monthlyPulse = [] }) {
                     {score > 0 ? `+${score}` : score}
                   </text>
                 ) : (
-                  <text x={x + barW / 2} y={baselineY + 3} textAnchor="middle" fontSize="8.5" fill="#626c66" fontWeight="600">
+                  <text x={x + barW / 2} y={baselineY + 3} textAnchor="middle" fontSize="8.5" fill="var(--ink-muted)" fontWeight="600">
                     Thin
                   </text>
                 )}
@@ -110,7 +110,7 @@ export function PulseChart({ monthlyPulse = [] }) {
                   textAnchor="middle"
                   fontSize="11"
                   fontWeight={isSelected ? '700' : '500'}
-                  fill={isSelected ? '#1f2421' : '#4e5853'}
+                  fill={isSelected ? 'var(--ink-primary)' : 'var(--ink-secondary)'}
                 >
                   {item.label}
                 </text>

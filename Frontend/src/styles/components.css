@@ -1,6 +1,6 @@
 /* Header & Connected Stage Rail */
 .site-header {
-  background: rgba(250, 248, 244, 0.94);
+  background: rgba(250, 249, 245, 0.94);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border-subtle);
   position: sticky;
@@ -135,11 +135,11 @@
 }
 
 .stage-dot.done {
-  background: #2f856d;
+  background: var(--positive);
 }
 
 .stage-tab.active .stage-dot.done {
-  background: #a9e5d3;
+  background: var(--positive);
 }
 
 /* Buttons */
@@ -185,7 +185,7 @@
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #dceae5;
+  background: #eee0c4;
 }
 
 .btn-danger-soft {

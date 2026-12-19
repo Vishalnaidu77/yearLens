@@ -1,12 +1,5 @@
 import { useWorkspace } from '../context/WorkspaceContext.jsx';
-
-const STAGES = [
-  { id: 'ingest', num: 1, label: 'Bring Your Year' },
-  { id: 'insights', num: 2, label: 'Insights' },
-  { id: 'chat', num: 3, label: 'Ask & Challenge' },
-  { id: 'plan', num: 4, label: 'Year-Ahead Plan' },
-  { id: 'story', num: 5, label: 'Shareable Story' },
-];
+import { STAGES } from './stages.js';
 
 export function StageNav() {
   const { stage, setStage, workspace } = useWorkspace();
@@ -26,6 +19,7 @@ export function StageNav() {
       {STAGES.map((s) => {
         const isActive = stage === s.id;
         const st = statusFor(s.id);
+        const Icon = s.icon;
         return (
           <button
             key={s.id}
@@ -34,9 +28,7 @@ export function StageNav() {
             aria-current={isActive ? 'step' : undefined}
             onClick={() => setStage(s.id)}
           >
-            <span className="stage-num" aria-hidden="true">
-              {s.num}
-            </span>
+            <Icon className="stage-icon" size={19} strokeWidth={1.8} aria-hidden="true" />
             <span>{s.label}</span>
             {st === 'done' && <span className="stage-dot done" title="Ready" aria-label="ready" />}
             {st === 'stale' && <span className="stage-dot" title="Update available" aria-label="needs refresh" />}

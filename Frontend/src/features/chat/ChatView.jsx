@@ -209,7 +209,7 @@ export function ChatView() {
           {/* Revision Log */}
           <aside className="card stack" aria-labelledby="revision-log-heading">
             <div className="row">
-              <History size={18} color="#1e5245" aria-hidden="true" />
+              <History size={18} color="var(--forest)" aria-hidden="true" />
               <h2 id="revision-log-heading" style={{ fontSize: '1.08rem' }}>
                 Revision Log ({workspace.revisions.length})
               </h2>

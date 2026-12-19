@@ -1,35 +1,38 @@
 :root {
-  /* Editorial Paper Palette (WCAG AA Verified >= 4.5:1) */
-  --bg-canvas: #faf8f4;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f2efe9;
-  --bg-hover: #eae5dc;
+  /* Graphite & Amber surfaces */
+  --bg-canvas: #f5f4f1;
+  --bg-surface: #fffefa;
+  --bg-subtle: #eeece6;
+  --bg-hover: #e6e2d9;
 
-  --border-subtle: #e4dfd6;
-  --border-strong: #cbc4b6;
+  --border-subtle: #dedbd3;
+  --border-strong: #c9c4b8;
 
-  --ink-primary: #1f2421;
-  --ink-secondary: #4e5853;
-  --ink-muted: #626c66;
+  --ink-primary: #25272b;
+  --ink-secondary: #4d4e52;
+  --ink-muted: #626368;
 
-  /* Primary Brand — Deep Forest */
-  --forest: #1e5245;
-  --forest-hover: #163e34;
-  --forest-soft: #e8f1ee;
-  --forest-border: #bdd4cc;
+  /* Primary brand */
+  --forest: #875218;
+  --forest-hover: #6d4110;
+  --forest-soft: #f5e8d1;
+  --forest-border: #dfc49b;
+  --amber-accent: #b77924;
+  --amber-accent-hover: #c68a35;
 
   /* Semantic Accents */
-  --ochre: #9a520e;
-  --ochre-soft: #fbf1e5;
-  --ochre-border: #e8cba6;
+  --ochre: #914519;
+  --ochre-soft: #fbefe3;
+  --ochre-border: #e6c5a9;
 
   --terracotta: #a6372a;
   --terracotta-soft: #fbecea;
   --terracotta-border: #eabcb5;
 
-  --indigo: #2e4366;
-  --indigo-soft: #edf1f7;
-  --indigo-border: #c2cfe2;
+  --indigo: #455668;
+  --indigo-soft: #e9edf1;
+  --indigo-border: #c9d2dc;
+  --positive: #39735e;
 
   /* Typography */
   --font-serif: 'Fraunces', Georgia, 'Times New Roman', serif;
@@ -42,9 +45,9 @@
   --radius-lg: 18px;
   --radius-full: 999px;
 
-  --shadow-sm: 0 1px 2px rgba(31, 36, 33, 0.05);
-  --shadow-md: 0 8px 24px rgba(31, 36, 33, 0.07);
-  --shadow-lg: 0 18px 48px rgba(31, 36, 33, 0.14);
+  --shadow-sm: 0 1px 2px rgba(37, 39, 43, 0.05);
+  --shadow-md: 0 8px 24px rgba(37, 39, 43, 0.07);
+  --shadow-lg: 0 18px 48px rgba(37, 39, 43, 0.14);
 
   /* Layout */
   --max-width: 1180px;

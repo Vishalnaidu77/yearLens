@@ -129,7 +129,7 @@ export function PlanView() {
       {workspace.plan && (
         <div className="stack">
           <div className="card-muted row" style={{ alignItems: 'flex-start' }}>
-            <Compass size={18} color="#1e5245" aria-hidden="true" style={{ marginTop: 2, flexShrink: 0 }} />
+            <Compass size={18} color="var(--forest)" aria-hidden="true" style={{ marginTop: 2, flexShrink: 0 }} />
             <div>
               <strong style={{ fontSize: '1.05rem' }}>{workspace.plan.planTitle}</strong>
               <p style={{ fontSize: '0.9rem', color: 'var(--ink-secondary)', marginTop: '0.2rem' }}>
@@ -162,7 +162,7 @@ export function PlanView() {
                       <div className="row-between">
                         <strong style={{ fontSize: '0.92rem', textDecoration: act.status === 'deferred' ? 'line-through' : 'none' }}>
                           {act.status === 'done' && (
-                            <CheckCircle2 size={14} color="#1e5245" aria-hidden="true" style={{ marginRight: 5, verticalAlign: '-2px' }} />
+                            <CheckCircle2 size={14} color="var(--forest)" aria-hidden="true" style={{ marginRight: 5, verticalAlign: '-2px' }} />
                           )}
                           {act.title}
                         </strong>

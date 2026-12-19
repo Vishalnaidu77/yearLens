@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
-import { FilePlus2, Lock, Sparkles, Trash2, Unlock, Upload, Users, User } from 'lucide-react';
+import { ArrowDown, FilePlus2, Lock, Sparkles, Trash2, Unlock, Upload, Users, User } from 'lucide-react';
 import { api } from '../../api/client.js';
+import { YearLensArtwork } from '../../components/YearLensArtwork.jsx';
 import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 
 export function IngestView() {
@@ -147,14 +148,24 @@ export function IngestView() {
   });
 
   return (
-    <div className="stack">
+    <div className="stack ingest-page">
+      <section className="focus-hero" aria-labelledby="focus-title">
+        <div className="focus-copy">
+          <p className="focus-label">Year-in-review workspace</p>
+          <h1 id="focus-title">Your year, in focus.</h1>
+          <p>Bring your notes, calendars, and project logs together for an honest, evidence-backed reflection.</p>
+          <a className="hero-link" href="#evidence-entry">
+            Add evidence <ArrowDown size={15} aria-hidden="true" />
+          </a>
+        </div>
+        <YearLensArtwork />
+      </section>
+
       <div className="section-header">
         <div>
-          <p className="section-eyebrow">Stage 1 · Input &amp; Privacy</p>
-          <h1 className="section-title">Bring Your Year</h1>
+          <h2 className="section-title">Add your evidence</h2>
           <p className="section-lead">
-            Combine journal notes, calendar exports (.ics), expense or activity CSVs, project logs, and retrospectives.
-            Mark anything sensitive as private so it never appears in your shareable story.
+            Upload files or paste notes. You can mark sensitive entries as private.
           </p>
         </div>
         <button
@@ -168,52 +179,9 @@ export function IngestView() {
         </button>
       </div>
 
-      {/* One-Click Sample Year Cards */}
-      <div className="grid-2">
-        <div className="card row-between">
-          <div className="stack-sm">
-            <span className="row" style={{ fontWeight: 700 }}>
-              <User size={16} aria-hidden="true" color="#1e5245" />
-              <span>Personal Sample Year</span>
-            </span>
-            <p style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>
-              Journal notes, .ics calendar, expense CSV &amp; project log — includes an August gap and private health/salary items.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={Boolean(loadingMap.sample)}
-            onClick={() => handleSample('personal')}
-          >
-            Load Sample
-          </button>
-        </div>
-
-        <div className="card row-between">
-          <div className="stack-sm">
-            <span className="row" style={{ fontWeight: 700 }}>
-              <Users size={16} aria-hidden="true" color="#2e4366" />
-              <span>Team Sample Year</span>
-            </span>
-            <p style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>
-              Sprint retros, meeting-load CSV &amp; delivery log — includes a July gap and private HR entries.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={Boolean(loadingMap.sample)}
-            onClick={() => handleSample('team')}
-          >
-            Load Sample
-          </button>
-        </div>
-      </div>
-
       {/* Upload & Paste */}
-      <div className="grid-2">
-        <div className="card stack">
+      <div className="grid-2 entry-grid" id="evidence-entry">
+        <div className="card stack entry-card">
           <h2 style={{ fontSize: '1.1rem' }}>Upload Files</h2>
           <div
             className={`dropzone${dragOver ? ' drag-over' : ''}`}
@@ -228,7 +196,7 @@ export function IngestView() {
               handleFiles(e.dataTransfer.files);
             }}
           >
-            <Upload size={26} aria-hidden="true" color="#1e5245" style={{ marginBottom: '0.45rem' }} />
+            <Upload size={26} aria-hidden="true" color="var(--forest)" style={{ marginBottom: '0.45rem' }} />
             <p style={{ fontWeight: 600 }}>Drop .md, .txt, .csv, .ics, or .json files</p>
             <p style={{ fontSize: '0.82rem', color: 'var(--ink-muted)', marginBottom: '0.9rem' }}>
               Up to 10 files · 5 MB each · Parsed in memory only
@@ -262,7 +230,7 @@ export function IngestView() {
           </label>
         </div>
 
-        <form className="card stack" onSubmit={handlePaste}>
+        <form className="card stack entry-card" onSubmit={handlePaste}>
           <h2 style={{ fontSize: '1.1rem' }}>Paste Notes or Log Excerpt</h2>
           <div className="grid-2">
             <div className="field">
@@ -313,6 +281,32 @@ export function IngestView() {
           </div>
         </form>
       </div>
+
+      <section className="sample-section stack-sm" aria-labelledby="sample-title">
+        <h2 id="sample-title" className="subsection-title">Explore a sample year</h2>
+        <div className="grid-2">
+          <div className="card sample-card">
+            <div className="sample-icon"><User size={19} aria-hidden="true" /></div>
+            <div className="sample-copy">
+              <h3>Personal sample</h3>
+              <p>Journal, calendar, expenses and project logs</p>
+            </div>
+            <button type="button" className="btn btn-sm" disabled={Boolean(loadingMap.sample)} onClick={() => handleSample('personal')}>
+              Load sample
+            </button>
+          </div>
+          <div className="card sample-card">
+            <div className="sample-icon team"><Users size={19} aria-hidden="true" /></div>
+            <div className="sample-copy">
+              <h3>Team sample</h3>
+              <p>Sprint retros, meeting load and delivery logs</p>
+            </div>
+            <button type="button" className="btn btn-sm" disabled={Boolean(loadingMap.sample)} onClick={() => handleSample('team')}>
+              Load sample
+            </button>
+          </div>
+        </div>
+      </section>
 
       {/* Redacted Privacy Terms */}
       <div className="card stack-sm">
