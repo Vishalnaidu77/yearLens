@@ -25,14 +25,38 @@ export function normalizeText(raw = '') {
 }
 
 /**
+ * Infers whether numeric slash/dash/dot dates in a column follow MDY (1/17/2025)
+ * or DMY (17/1/2025) ordering. Defaults to 'mdy' when ambiguous.
+ * @param {string[]} values
+ * @returns {'mdy'|'dmy'}
+ */
+export function inferDateOrder(values = []) {
+  let mdyHits = 0;
+  let dmyHits = 0;
+  for (const val of values) {
+    const match = String(val || '').match(/\b(\d{1,2})[/\-.](\d{1,2})[/\-.](20\d{2}|\d{2})\b/);
+    if (!match) continue;
+    const first = Number(match[1]);
+    const second = Number(match[2]);
+    if (first > 12 && second >= 1 && second <= 12) dmyHits += 1;
+    else if (second > 12 && first >= 1 && first <= 12) mdyHits += 1;
+  }
+  return dmyHits > mdyHits ? 'dmy' : 'mdy';
+}
+
+/**
  * Extracts a YYYY-MM-DD date or YYYY-MM month hint from text.
+ * Supports ISO (2025-03-14), MDY/DMY numeric (1/8/2025, 17/01/2025, 01-08-25),
+ * year-month (2025-03), and named months (March 14, 2025 or 14 March 2025).
  * @param {string} text
  * @param {number} [defaultYear]
+ * @param {{ dateOrder?: 'mdy'|'dmy' }} [options]
  * @returns {{ date: string|null, month: string|null }}
  */
-export function extractDateHint(text, defaultYear = new Date().getFullYear()) {
+export function extractDateHint(text, defaultYear = new Date().getFullYear(), options = {}) {
   if (!text) return { date: null, month: null };
   const s = String(text);
+  const dateOrder = options.dateOrder === 'dmy' ? 'dmy' : 'mdy';
 
   // ISO date: 2025-03-14 or 2025/03/14
   const iso = s.match(/\b(20\d{2})[-/](0?[1-9]|1[0-2])[-/](0?[1-9]|[12]\d|3[01])\b/);
@@ -40,6 +64,37 @@ export function extractDateHint(text, defaultYear = new Date().getFullYear()) {
     const mm = iso[2].padStart(2, '0');
     const dd = iso[3].padStart(2, '0');
     return { date: `${iso[1]}-${mm}-${dd}`, month: `${iso[1]}-${mm}` };
+  }
+
+  // Numeric M/D/YYYY or D/M/YYYY (also supports -, . separators and 2-digit years)
+  const numeric = s.match(/\b(\d{1,2})[/\-.](\d{1,2})[/\-.](20\d{2}|\d{2})\b/);
+  if (numeric) {
+    const a = Number(numeric[1]);
+    const b = Number(numeric[2]);
+    const rawYear = numeric[3];
+    const yyyy = rawYear.length === 2 ? `20${rawYear}` : rawYear;
+
+    let monthNum;
+    let dayNum;
+    if (a > 12 && b >= 1 && b <= 12) {
+      dayNum = a;
+      monthNum = b;
+    } else if (b > 12 && a >= 1 && a <= 12) {
+      monthNum = a;
+      dayNum = b;
+    } else if (dateOrder === 'dmy') {
+      dayNum = a;
+      monthNum = b;
+    } else {
+      monthNum = a;
+      dayNum = b;
+    }
+
+    if (monthNum >= 1 && monthNum <= 12 && dayNum >= 1 && dayNum <= 31) {
+      const mm = String(monthNum).padStart(2, '0');
+      const dd = String(dayNum).padStart(2, '0');
+      return { date: `${yyyy}-${mm}-${dd}`, month: `${yyyy}-${mm}` };
+    }
   }
 
   // Year-month: 2025-03
@@ -60,6 +115,19 @@ export function extractDateHint(text, defaultYear = new Date().getFullYear()) {
       return { date: `${yyyy}-${mm}-${named[2].padStart(2, '0')}`, month: `${yyyy}-${mm}` };
     }
     return { date: null, month: `${yyyy}-${mm}` };
+  }
+
+  // Day-first named month: "14 March 2025"
+  const dayFirstNamed = s.match(
+    /\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:[,\s]+(20\d{2}))?\b/i
+  );
+  if (dayFirstNamed) {
+    const dayNum = Number(dayFirstNamed[1]);
+    const mm = MONTH_MAP[dayFirstNamed[2].toLowerCase()];
+    const yyyy = dayFirstNamed[3] || String(defaultYear);
+    if (dayNum >= 1 && dayNum <= 31) {
+      return { date: `${yyyy}-${mm}-${String(dayNum).padStart(2, '0')}`, month: `${yyyy}-${mm}` };
+    }
   }
 
   return { date: null, month: null };

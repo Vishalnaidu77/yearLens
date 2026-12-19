@@ -88,4 +88,46 @@ END:VCALENDAR`;
     expect(escapeCsvCell('+cmd|calc')).toBe("'+cmd|calc");
     expect(escapeHtml('<script>alert("x")</script>')).toBe('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;');
   });
+
+  it('parses M/D/YYYY numeric dates, TSV delimiter, title+description, energy_rating, currency, and is_private', () => {
+    const tsv = [
+      'date\ttitle\tdescription\tcategory\tenergy_rating\tamount\tcurrency\tis_private',
+      '1/8/2025\tMorning routine\tA steady morning routine.\tjournal\t4\t\t\tFALSE',
+      '1/17/2025\tFocus session\tCompleted weekly report.\tactivity\t4\t\t\tFALSE',
+      '1/22/2025\tDesk supplies\tBought notebook.\texpense\t\t900\tINR\tFALSE',
+      '4/12/2025\tAtlas pressure\tMultiple deadlines.\tjournal\t1\t\t\tTRUE',
+      '8/14/2025\tPersonal note\tBrief check-in.\tjournal\t\t\t\tTRUE',
+    ].join('\n');
+
+    const items = parseSource({ name: 'year-log.csv', content: tsv, defaultYear: 2025 });
+    const rollup = items.find((i) => i.tags.includes('rollup'));
+    expect(rollup).toBeDefined();
+    expect(rollup.text).toContain('2025-01: 3 entries | avg energy_rating: 4 | total amount: 900 INR');
+
+    const janMorning = items.find((i) => i.text.includes('Morning routine'));
+    expect(janMorning.date).toBe('2025-01-08');
+    expect(janMorning.month).toBe('2025-01');
+    expect(janMorning.text).toContain('A steady morning routine.');
+    expect(janMorning.text).toContain('energy_rating: 4');
+    expect(janMorning.isPrivate).toBe(false);
+
+    const desk = items.find((i) => i.text.includes('Desk supplies'));
+    expect(desk.date).toBe('2025-01-22');
+    expect(desk.text).toContain('amount: 900 INR');
+
+    const aprPrivate = items.find((i) => i.text.includes('Atlas pressure'));
+    expect(aprPrivate.date).toBe('2025-04-12');
+    expect(aprPrivate.month).toBe('2025-04');
+    expect(aprPrivate.isPrivate).toBe(true);
+  });
+
+  it('infers DD/MM/YYYY ordering when day values exceed 12 first', () => {
+    const csv = `date,title,category
+17/01/2025,Deep work,activity
+08/01/2025,Morning note,journal`;
+
+    const items = parseSource({ name: 'dmy.csv', content: csv, defaultYear: 2025 });
+    expect(items[0].date).toBe('2025-01-17');
+    expect(items[1].date).toBe('2025-01-08');
+  });
 });
