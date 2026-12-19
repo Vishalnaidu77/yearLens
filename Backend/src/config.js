@@ -1,0 +1,46 @@
+import dotenv from 'dotenv';
+import { z } from 'zod';
+
+dotenv.config();
+
+const EnvSchema = z.object({
+  PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  FRONTEND_ORIGIN: z.string().default('http://localhost:5173'),
+  OPENROUTER_API_KEY: z.string().optional().default(''),
+  OPENROUTER_BASE_URL: z.string().url().default('https://openrouter.ai/api/v1'),
+  OPENROUTER_MODEL: z.string().min(1).default('google/gemini-2.5-flash'),
+  OPENROUTER_FALLBACK_MODEL: z.string().optional().default('meta-llama/llama-3.3-70b-instruct'),
+  OPENROUTER_SITE_URL: z.string().default('http://localhost:5173'),
+  OPENROUTER_APP_NAME: z.string().default('YearLens'),
+  MAX_UPLOAD_MB: z.coerce.number().positive().max(25).default(5),
+  MAX_CONTEXT_TOKENS: z.coerce.number().int().min(2000).max(120000).default(24000),
+});
+
+/**
+ * Loads and validates runtime configuration from environment variables.
+ * Never logs or exposes secret API keys.
+ */
+export function loadConfig(env = process.env) {
+  const parsed = EnvSchema.safeParse(env);
+  if (!parsed.success) {
+    const details = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+    throw new Error(`Invalid server configuration: ${details}`);
+  }
+  const data = parsed.data;
+  return {
+    port: data.PORT,
+    nodeEnv: data.NODE_ENV,
+    frontendOrigins: data.FRONTEND_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean),
+    openRouterApiKey: data.OPENROUTER_API_KEY.trim(),
+    openRouterBaseUrl: data.OPENROUTER_BASE_URL,
+    openRouterModel: data.OPENROUTER_MODEL,
+    openRouterFallbackModel: data.OPENROUTER_FALLBACK_MODEL.trim(),
+    openRouterSiteUrl: data.OPENROUTER_SITE_URL,
+    openRouterAppName: data.OPENROUTER_APP_NAME,
+    maxUploadBytes: Math.round(data.MAX_UPLOAD_MB * 1024 * 1024),
+    maxContextTokens: data.MAX_CONTEXT_TOKENS,
+  };
+}
+
+export const config = loadConfig();

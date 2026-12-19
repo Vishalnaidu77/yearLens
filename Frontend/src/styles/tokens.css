@@ -1,0 +1,51 @@
+:root {
+  /* Editorial Paper Palette (WCAG AA Verified >= 4.5:1) */
+  --bg-canvas: #faf8f4;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f2efe9;
+  --bg-hover: #eae5dc;
+
+  --border-subtle: #e4dfd6;
+  --border-strong: #cbc4b6;
+
+  --ink-primary: #1f2421;
+  --ink-secondary: #4e5853;
+  --ink-muted: #626c66;
+
+  /* Primary Brand — Deep Forest */
+  --forest: #1e5245;
+  --forest-hover: #163e34;
+  --forest-soft: #e8f1ee;
+  --forest-border: #bdd4cc;
+
+  /* Semantic Accents */
+  --ochre: #9a520e;
+  --ochre-soft: #fbf1e5;
+  --ochre-border: #e8cba6;
+
+  --terracotta: #a6372a;
+  --terracotta-soft: #fbecea;
+  --terracotta-border: #eabcb5;
+
+  --indigo: #2e4366;
+  --indigo-soft: #edf1f7;
+  --indigo-border: #c2cfe2;
+
+  /* Typography */
+  --font-serif: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Radius & Elevation */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-full: 999px;
+
+  --shadow-sm: 0 1px 2px rgba(31, 36, 33, 0.05);
+  --shadow-md: 0 8px 24px rgba(31, 36, 33, 0.07);
+  --shadow-lg: 0 18px 48px rgba(31, 36, 33, 0.14);
+
+  /* Layout */
+  --max-width: 1180px;
+}
