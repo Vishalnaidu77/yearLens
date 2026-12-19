@@ -1,4 +1,16 @@
-const API_BASE = '/api';
+const PRODUCTION_API_ORIGIN = 'https://yearlens.onrender.com';
+const rawApiOrigin = (
+  import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.PROD ? PRODUCTION_API_ORIGIN : '')
+)
+  .trim()
+  .replace(/\/+$/, '');
+
+const API_BASE = rawApiOrigin
+  ? rawApiOrigin.endsWith('/api')
+    ? rawApiOrigin
+    : `${rawApiOrigin}/api`
+  : '/api';
 
 async function parseError(res) {
   try {

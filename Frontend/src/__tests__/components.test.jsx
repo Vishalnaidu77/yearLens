@@ -1,11 +1,15 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConfidenceBadge } from '../components/ConfidenceBadge.jsx';
 import { PrivacyBadge } from '../components/PrivacyBadge.jsx';
 import { PulseChart } from '../components/PulseChart.jsx';
 import { WorkspaceProvider } from '../context/WorkspaceContext.jsx';
 
 describe('YearLens core UI components', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('renders accessible confidence badges with icon + text', () => {
     render(
       <div>
@@ -29,7 +33,15 @@ describe('YearLens core UI components', () => {
     expect(screen.getByText(/Privacy Alert/i)).toHaveTextContent('1 potential leak');
   });
 
-  it('renders accessible PulseChart marking empty months honestly as Thin/No Data', () => {
+  it('renders accessible PulseChart marking empty months honestly as Thin/No Data', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => ({
+      ok: true,
+      json: async () =>
+        String(url).includes('/health')
+          ? { status: 'ok', aiConfigured: false, model: 'test' }
+          : { id: 'ws_test', title: 'Test', evidence: [], stats: { sourceCount: 0, evidenceCount: 0, privateCount: 0, revisionCount: 0 }, privacyTerms: [], revisions: [], chatHistory: [] },
+    }));
+
     const pulse = [
       { month: '2025-03', label: 'Mar', energyScore: -3, dataCoverage: 'partial', evidenceCount: 4, summary: 'Crunch month', evidenceIds: [] },
       { month: '2025-08', label: 'Aug', energyScore: null, dataCoverage: 'none', evidenceCount: 0, summary: 'No entries recorded.', evidenceIds: [] },
@@ -42,7 +54,9 @@ describe('YearLens core UI components', () => {
 
     const augBtn = screen.getByRole('button', { name: /Aug: no recorded data/i });
     fireEvent.click(augBtn);
-    expect(screen.getAllByText(/No entries recorded\./i).length).toBeGreaterThanOrEqual(1);
+    await waitFor(() => {
+      expect(screen.getAllByText(/No entries recorded\./i).length).toBeGreaterThanOrEqual(1);
+    });
     expect(screen.getByRole('table', { name: /Monthly Pulse Data Summary/i })).toBeInTheDocument();
   });
 });
