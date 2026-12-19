@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AlertCircle, ArrowRight, EyeOff, MessageSquare, RefreshCw, Sparkles, TrendingUp, Zap } from 'lucide-react';
 import { api } from '../../api/client.js';
 import { ConfidenceBadge } from '../../components/ConfidenceBadge.jsx';
@@ -15,6 +15,11 @@ const CATEGORY_META = {
 export function InsightsView() {
   const { workspace, setWorkspace, setStage, setChallengeTarget, askAboutInsight, loadingMap, setBusy, notify } = useWorkspace();
   const [filterCat, setFilterCat] = useState('all');
+
+  const visibleInsights = useMemo(() => {
+    const list = workspace?.analysis?.insights || [];
+    return filterCat === 'all' ? list : list.filter((i) => i.category === filterCat);
+  }, [workspace?.analysis?.insights, filterCat]);
 
   if (!workspace) return null;
 
@@ -58,7 +63,6 @@ export function InsightsView() {
   }
 
   const { analysis } = workspace;
-  const visibleInsights = analysis.insights.filter((i) => filterCat === 'all' || i.category === filterCat);
 
   return (
     <div className="stack">
@@ -125,6 +129,7 @@ export function InsightsView() {
               <button
                 key={tab.id}
                 type="button"
+                aria-pressed={filterCat === tab.id}
                 className={`btn btn-sm${filterCat === tab.id ? ' btn-primary' : ''}`}
                 onClick={() => setFilterCat(tab.id)}
               >

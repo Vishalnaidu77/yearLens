@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { AlertTriangle, CheckCircle2, LockKeyhole, LogIn, LogOut, PanelTop, User } from 'lucide-react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthModal } from './components/AuthModal.jsx';
@@ -10,13 +11,26 @@ import { STAGES } from './components/stages.js';
 import { ToastContainer } from './components/Toast.jsx';
 import { WorkspaceProvider, useWorkspace } from './context/WorkspaceContext.jsx';
 import { STAGE_PATHS } from './navigation.js';
-import { ChatView } from './features/chat/ChatView.jsx';
-import { AuthPage } from './features/auth/AuthPage.jsx';
-import { IngestView } from './features/ingest/IngestView.jsx';
-import { InsightsView } from './features/insights/InsightsView.jsx';
-import { PlanView } from './features/plan/PlanView.jsx';
-import { StoryView } from './features/story/StoryView.jsx';
 import { LandingView } from './features/landing/LandingView.jsx';
+
+// Route-level code splitting keeps the initial landing bundle lean
+const AuthPage = lazy(() => import('./features/auth/AuthPage.jsx').then((m) => ({ default: m.AuthPage })));
+const IngestView = lazy(() => import('./features/ingest/IngestView.jsx').then((m) => ({ default: m.IngestView })));
+const InsightsView = lazy(() => import('./features/insights/InsightsView.jsx').then((m) => ({ default: m.InsightsView })));
+const ChatView = lazy(() => import('./features/chat/ChatView.jsx').then((m) => ({ default: m.ChatView })));
+const PlanView = lazy(() => import('./features/plan/PlanView.jsx').then((m) => ({ default: m.PlanView })));
+const StoryView = lazy(() => import('./features/story/StoryView.jsx').then((m) => ({ default: m.StoryView })));
+
+function RouteFallback() {
+  return (
+    <div className="card" role="status" aria-live="polite">
+      <p className="row">
+        <span className="spinner" aria-hidden="true" />
+        <span>Loading view…</span>
+      </p>
+    </div>
+  );
+}
 
 function AuthGate() {
   return (
@@ -50,7 +64,7 @@ function WorkspaceShell() {
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Skip to content</a>
-      <aside className="workspace-rail no-print">
+      <aside className="workspace-rail no-print" aria-label="Workspace navigation sidebar">
         <Link className="brand" to="/" aria-label="YearLens home">
           <div className="brand-mark"><BrandMark /></div>
           <div>
@@ -111,10 +125,10 @@ function WorkspaceShell() {
           </div>
         </header>
 
-        <main id="main-content" className="main-content">
+        <main id="main-content" className="main-content" tabIndex={-1}>
           <div className="container">
             {!authReady ? (
-              <div className="card">
+              <div className="card" role="status" aria-live="polite">
                 <p className="row">
                   <span className="spinner" aria-hidden="true" />
                   <span>Checking session…</span>
@@ -123,14 +137,16 @@ function WorkspaceShell() {
             ) : !user ? (
               <AuthGate />
             ) : (
-              <Routes>
-                <Route path={STAGE_PATHS.ingest} element={<IngestView />} />
-                <Route path={STAGE_PATHS.insights} element={<InsightsView />} />
-                <Route path={STAGE_PATHS.chat} element={<ChatView />} />
-                <Route path={STAGE_PATHS.plan} element={<PlanView />} />
-                <Route path={STAGE_PATHS.story} element={<StoryView />} />
-                <Route path="*" element={<Navigate to={STAGE_PATHS.ingest} replace />} />
-              </Routes>
+              <Suspense fallback={<RouteFallback />}>
+                <Routes>
+                  <Route path={STAGE_PATHS.ingest} element={<IngestView />} />
+                  <Route path={STAGE_PATHS.insights} element={<InsightsView />} />
+                  <Route path={STAGE_PATHS.chat} element={<ChatView />} />
+                  <Route path={STAGE_PATHS.plan} element={<PlanView />} />
+                  <Route path={STAGE_PATHS.story} element={<StoryView />} />
+                  <Route path="*" element={<Navigate to={STAGE_PATHS.ingest} replace />} />
+                </Routes>
+              </Suspense>
             )}
           </div>
         </main>
@@ -153,12 +169,14 @@ export default function App() {
   return (
     <ErrorBoundary>
       <WorkspaceProvider>
-        <Routes>
-          <Route path="/" element={<LandingView />} />
-          <Route path="/login" element={<AuthPage mode="login" />} />
-          <Route path="/register" element={<AuthPage mode="register" />} />
-          <Route path="*" element={<WorkspaceShell />} />
-        </Routes>
+        <Suspense fallback={<main className="container main-content"><RouteFallback /></main>}>
+          <Routes>
+            <Route path="/" element={<LandingView />} />
+            <Route path="/login" element={<AuthPage mode="login" />} />
+            <Route path="/register" element={<AuthPage mode="register" />} />
+            <Route path="*" element={<WorkspaceShell />} />
+          </Routes>
+        </Suspense>
       </WorkspaceProvider>
     </ErrorBoundary>
   );

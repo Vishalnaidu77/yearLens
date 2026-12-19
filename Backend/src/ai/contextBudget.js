@@ -6,33 +6,40 @@ export function estimateTokens(text = '') {
 }
 
 /**
- * Serializes evidence items into a compact, citation-ready format for LangChain prompts.
+ * Formats a single evidence record into a compact citation-ready line.
  * Example: [ev_003|2025-03-14|journal.md] Finished API migration late...
  */
-export function serializeEvidenceCompact(items = []) {
-  return items
-    .map((e) => {
-      const when = e.date || e.month || 'undated';
-      const priv = e.isPrivate ? '|PRIVATE' : '';
-      const snippet = String(e.text || '').replace(/\s+/g, ' ').trim();
-      return `[${e.id}|${when}|${e.sourceName}${priv}] ${snippet}`;
-    })
-    .join('\n');
+export function formatEvidenceLine(e) {
+  const when = e.date || e.month || 'undated';
+  const priv = e.isPrivate ? '|PRIVATE' : '';
+  const snippet = String(e.text || '').replace(/\s+/g, ' ').trim();
+  return `[${e.id}|${when}|${e.sourceName}${priv}] ${snippet}`;
 }
 
 /**
- * Groups evidence items into chunks staying within maxChunkTokens.
- * Used for map-reduce summarization when the user uploads large full-year exports.
+ * Serializes evidence items into compact newline-delimited prompt text.
+ */
+export function serializeEvidenceCompact(items = []) {
+  const lines = new Array(items.length);
+  for (let i = 0; i < items.length; i += 1) {
+    lines[i] = formatEvidenceLine(items[i]);
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Groups evidence items into chunks staying within maxChunkTokens without creating temporary arrays.
  */
 export function chunkEvidenceByBudget(items = [], maxChunkTokens = 6000) {
-  const sorted = [...items].sort((a, b) => String(a.date || a.month || '9999').localeCompare(String(b.date || b.month || '9999')));
+  const sorted = [...items].sort((a, b) =>
+    String(a.date || a.month || '9999').localeCompare(String(b.date || b.month || '9999'))
+  );
   const chunks = [];
   let current = [];
   let currentTokens = 0;
 
   for (const item of sorted) {
-    const line = serializeEvidenceCompact([item]);
-    const cost = estimateTokens(line) + 2;
+    const cost = estimateTokens(formatEvidenceLine(item)) + 2;
     if (current.length > 0 && currentTokens + cost > maxChunkTokens) {
       chunks.push(current);
       current = [];
@@ -45,33 +52,40 @@ export function chunkEvidenceByBudget(items = [], maxChunkTokens = 6000) {
   return chunks;
 }
 
+const STOP_WORDS = new Set([
+  'the', 'and', 'for', 'that', 'this', 'with', 'from', 'what', 'which', 'when',
+  'were', 'was', 'have', 'has', 'about', 'most', 'year', 'why', 'how',
+]);
+
 /**
- * Ranks and selects the most relevant evidence items for a Q&A question using lightweight keyword scoring
- * so prompts stay lean and fast while keeping full evidence precision.
+ * Ranks and selects the most relevant evidence items for a Q&A question using lightweight keyword scoring.
  */
 export function selectRelevantEvidence(question, items = [], maxItems = 45) {
   if (items.length <= maxItems) return items;
 
-  const stopWords = new Set(['the', 'and', 'for', 'that', 'this', 'with', 'from', 'what', 'which', 'when', 'were', 'was', 'have', 'has', 'about', 'most', 'year', 'why', 'how']);
-  const tokens = String(question || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((t) => t.length >= 3 && !stopWords.has(t));
+  const tokens = [
+    ...new Set(
+      String(question || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter((t) => t.length >= 3 && !STOP_WORDS.has(t))
+    ),
+  ];
 
-  const scored = items.map((item) => {
+  const scored = new Array(items.length);
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i];
     const hay = `${item.month || ''} ${item.sourceName} ${(item.tags || []).join(' ')} ${item.text}`.toLowerCase();
     let score = 0;
-    for (const tok of tokens) {
-      if (hay.includes(tok)) score += 3;
+    for (let t = 0; t < tokens.length; t += 1) {
+      if (hay.includes(tokens[t])) score += 3;
     }
-    if (item.tags?.includes('rollup')) score += 2; // Keep summary rollups for accuracy
+    if (item.tags?.includes('rollup')) score += 2;
     if (item.sourceType === 'journal' || item.sourceType === 'retro') score += 0.5;
-    return { item, score };
-  });
+    scored[i] = { item, score };
+  }
 
-  return scored
-    .sort((a, b) => b.score - a.score)
-    .slice(0, maxItems)
-    .map((s) => s.item);
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, maxItems).map((s) => s.item);
 }

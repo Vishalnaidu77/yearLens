@@ -163,7 +163,13 @@ export function StoryView() {
             </div>
 
             {verification?.audit && (
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowAudit((v) => !v)}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                aria-expanded={showAudit}
+                aria-controls="owner-privacy-audit"
+                onClick={() => setShowAudit((v) => !v)}
+              >
                 {showAudit ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
                 <span>{showAudit ? 'Hide Privacy Audit' : 'Owner Privacy Audit'}</span>
               </button>
@@ -184,7 +190,7 @@ export function StoryView() {
           )}
 
           {showAudit && verification?.audit && (
-            <aside className="card-muted stack-sm no-print" aria-label="Owner-only privacy audit">
+            <aside id="owner-privacy-audit" className="card-muted stack-sm no-print" aria-label="Owner-only privacy audit">
               <strong>Owner-Only Privacy Audit (never included in exported story)</strong>
               <p style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
                 Excluded {verification.audit.excludedEvidence.length} private excerpt(s),{' '}

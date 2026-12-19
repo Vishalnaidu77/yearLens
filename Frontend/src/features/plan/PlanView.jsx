@@ -197,7 +197,11 @@ export function PlanView() {
 
                 {addingThemeId === theme.id ? (
                   <form onSubmit={handleAddManual} className="stack-sm card-muted">
+                    <label htmlFor={`manual-title-${theme.id}`} className="sr-only">
+                      Action title
+                    </label>
                     <input
+                      id={`manual-title-${theme.id}`}
                       className="input"
                       placeholder="New realistic action..."
                       value={manualTitle}
@@ -205,7 +209,11 @@ export function PlanView() {
                       required
                     />
                     <div className="row">
+                      <label htmlFor={`manual-cadence-${theme.id}`} className="sr-only">
+                        Cadence
+                      </label>
                       <input
+                        id={`manual-cadence-${theme.id}`}
                         className="input"
                         style={{ maxWidth: 160 }}
                         placeholder="Cadence"

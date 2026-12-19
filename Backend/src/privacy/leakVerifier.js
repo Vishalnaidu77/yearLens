@@ -1,8 +1,7 @@
 import { buildTermRegex } from './privacyFilter.js';
 
 /**
- * Extracts distinctive phrases from private items to detect accidental leakage
- * in generated shareable stories (ignoring generic short filler phrases).
+ * Extracts pre-lowercased distinctive phrases from private items once before scanning.
  */
 function extractSensitiveSignatures(privateItems = []) {
   const signatures = [];
@@ -15,28 +14,35 @@ function extractSensitiveSignatures(privateItems = []) {
 
     if (cleaned.length < 18) continue;
 
-    // Split into clauses/sentences and collect distinctive substrings
     const parts = cleaned
       .split(/[.!?\n;—]+/)
       .map((s) => s.trim())
       .filter((s) => s.length >= 22);
 
-    for (const part of parts.slice(0, 4)) {
-      signatures.push({
-        evidenceId: item.id,
-        phrase: part.slice(0, 64),
-      });
-    }
-
-    // Fallback: take a core slice if no sentence delimiter existed
-    if (parts.length === 0 && cleaned.length >= 22) {
-      signatures.push({
-        evidenceId: item.id,
-        phrase: cleaned.slice(0, 48),
-      });
+    if (parts.length > 0) {
+      for (const part of parts.slice(0, 4)) {
+        const phrase = part.slice(0, 64);
+        signatures.push({ evidenceId: item.id, phrase, probe: phrase.toLowerCase() });
+      }
+    } else if (cleaned.length >= 22) {
+      const phrase = cleaned.slice(0, 48);
+      signatures.push({ evidenceId: item.id, phrase, probe: phrase.toLowerCase() });
     }
   }
   return signatures;
+}
+
+/**
+ * Pre-compiles non-global regex matchers once per privacy scan to avoid O(fields * terms) recompilation.
+ */
+function compileTermMatchers(cleanTerms = []) {
+  const matchers = [];
+  for (const term of cleanTerms) {
+    const raw = buildTermRegex(term);
+    if (!raw) continue;
+    matchers.push({ term, regex: new RegExp(raw.source, 'i') });
+  }
+  return matchers;
 }
 
 /**
@@ -68,6 +74,7 @@ function collectStoryFields(story) {
  */
 export function verifyStoryPrivacy({ story, privateItems = [], excludedInsights = [], privacyTerms = [], termRedactions = 0 }) {
   const cleanTerms = privacyTerms.map((t) => String(t).trim()).filter((t) => t.length >= 2);
+  const termMatchers = compileTermMatchers(cleanTerms);
   const signatures = extractSensitiveSignatures(privateItems);
   const fields = collectStoryFields(story);
   const findings = [];
@@ -76,9 +83,8 @@ export function verifyStoryPrivacy({ story, privateItems = [], excludedInsights 
     if (!text) continue;
     const lowerText = text.toLowerCase();
 
-    for (const term of cleanTerms) {
-      const regex = buildTermRegex(term);
-      if (regex && regex.test(text)) {
+    for (const { term, regex } of termMatchers) {
+      if (regex.test(text)) {
         findings.push({
           type: 'redacted_term',
           field,
@@ -89,8 +95,7 @@ export function verifyStoryPrivacy({ story, privateItems = [], excludedInsights 
     }
 
     for (const sig of signatures) {
-      const probe = sig.phrase.toLowerCase();
-      if (probe.length >= 22 && lowerText.includes(probe)) {
+      if (lowerText.includes(sig.probe)) {
         findings.push({
           type: 'private_snippet',
           field,

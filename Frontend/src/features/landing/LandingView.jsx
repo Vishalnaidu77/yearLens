@@ -1,4 +1,4 @@
-import { ArrowDown, BookOpenText, FileText, Lightbulb, LogIn, Route, UserPlus } from 'lucide-react';
+import { BookOpenText, FileText, Lightbulb, Route, UserPlus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BrandMark } from '../../components/BrandMark.jsx';
 

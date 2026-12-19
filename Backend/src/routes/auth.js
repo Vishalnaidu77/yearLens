@@ -43,7 +43,11 @@ export function createAuthRouter({ UserModel = User, dbReady = isDatabaseConnect
   router.post('/register', authRateLimiter, ensureDb, async (req, res) => {
     const { name, email, password } = RegisterSchema.parse(req.body || {});
 
-    const existing = await UserModel.findOne({ email });
+    const existingQuery = UserModel.findOne({ email });
+    const existing =
+      typeof existingQuery?.select === 'function'
+        ? await existingQuery.select('_id')
+        : await existingQuery;
     if (existing) {
       return res.status(409).json({
         error: 'An account with this email already exists.',

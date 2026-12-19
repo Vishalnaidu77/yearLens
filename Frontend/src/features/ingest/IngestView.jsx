@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ArrowDown, FilePlus2, Lock, Sparkles, Trash2, Unlock, Upload, Users, User } from 'lucide-react';
 import { api } from '../../api/client.js';
 import { YearLensArtwork } from '../../components/YearLensArtwork.jsx';
@@ -15,6 +15,13 @@ export function IngestView() {
   const [termInput, setTermInput] = useState('');
   const [evidenceFilter, setEvidenceFilter] = useState('all');
   const fileInputRef = useRef(null);
+
+  const visibleEvidence = useMemo(() => {
+    const items = workspace?.evidence || [];
+    if (evidenceFilter === 'private') return items.filter((e) => e.isPrivate);
+    if (evidenceFilter === 'public') return items.filter((e) => !e.isPrivate);
+    return items;
+  }, [workspace?.evidence, evidenceFilter]);
 
   if (!workspace) {
     return (
@@ -140,12 +147,6 @@ export function IngestView() {
       setBusy('analyze', false);
     }
   }
-
-  const visibleEvidence = workspace.evidence.filter((e) => {
-    if (evidenceFilter === 'private') return e.isPrivate;
-    if (evidenceFilter === 'public') return !e.isPrivate;
-    return true;
-  });
 
   return (
     <div className="stack ingest-page">
@@ -389,6 +390,7 @@ export function IngestView() {
                 <button
                   key={f}
                   type="button"
+                  aria-pressed={evidenceFilter === f}
                   className={`btn btn-sm${evidenceFilter === f ? ' btn-primary' : ''}`}
                   onClick={() => setEvidenceFilter(f)}
                 >

@@ -1,3 +1,4 @@
+import compression from 'compression';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
@@ -21,6 +22,7 @@ export function createApp({ store = workspaceStore, modelProvider, authOptions }
   const app = express();
 
   app.disable('x-powered-by');
+  app.use(compression());
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
   const allowedOrigins = new Set(config.frontendOrigins);

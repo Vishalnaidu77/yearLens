@@ -20,23 +20,33 @@ export function buildTermRegex(term) {
   return new RegExp(`${startBoundary}${escaped}${endBoundary}`, 'gi');
 }
 
-/**
- * Redacts custom privacy terms from a text string.
- */
-export function redactTerms(text, privacyTerms = []) {
-  let result = String(text ?? '');
-  let redactionCount = 0;
-
+function compileGlobalTerms(privacyTerms = []) {
+  const compiled = [];
   for (const rawTerm of privacyTerms) {
     const regex = buildTermRegex(rawTerm);
-    if (!regex) continue;
+    if (regex) compiled.push(regex);
+  }
+  return compiled;
+}
+
+function redactWithCompiled(text, compiledRegexes) {
+  let result = String(text ?? '');
+  let redactionCount = 0;
+  for (const regex of compiledRegexes) {
+    regex.lastIndex = 0;
     result = result.replace(regex, () => {
       redactionCount += 1;
       return '[REDACTED]';
     });
   }
-
   return { text: result, redactionCount };
+}
+
+/**
+ * Redacts custom privacy terms from a text string.
+ */
+export function redactTerms(text, privacyTerms = []) {
+  return redactWithCompiled(text, compileGlobalTerms(privacyTerms));
 }
 
 /**
@@ -44,19 +54,20 @@ export function redactTerms(text, privacyTerms = []) {
  */
 export function containsPrivacyTerm(text, privacyTerms = []) {
   const content = String(text ?? '');
-  for (const rawTerm of privacyTerms) {
-    const regex = buildTermRegex(rawTerm);
-    if (regex && regex.test(content)) return true;
+  for (const regex of compileGlobalTerms(privacyTerms)) {
+    regex.lastIndex = 0;
+    if (regex.test(content)) return true;
   }
   return false;
 }
 
 /**
- * Dual-layer pre-prompt privacy filter.
+ * Dual-layer pre-prompt privacy filter with pre-compiled term regexes.
  * Strictly strips items marked isPrivate and redacts custom terms before generating shareable stories.
  */
 export function filterForSharing({ evidence = [], insights = [], privacyTerms = [] }) {
   const cleanTerms = privacyTerms.map((t) => String(t).trim()).filter((t) => t.length >= 2);
+  const compiledTerms = compileGlobalTerms(cleanTerms);
   const privateEvidenceIds = new Set();
   const privateItems = [];
   const publicEvidence = [];
@@ -69,7 +80,7 @@ export function filterForSharing({ evidence = [], insights = [], privacyTerms = 
       continue;
     }
 
-    const { text: redactedText, redactionCount } = redactTerms(item.text, cleanTerms);
+    const { text: redactedText, redactionCount } = redactWithCompiled(item.text, compiledTerms);
     termRedactions += redactionCount;
     publicEvidence.push({
       ...item,
@@ -87,32 +98,36 @@ export function filterForSharing({ evidence = [], insights = [], privacyTerms = 
     }
 
     const ids = Array.isArray(insight.evidenceIds) ? insight.evidenceIds : [];
-    const privateRefCount = ids.filter((id) => privateEvidenceIds.has(id)).length;
-    const onlyPrivateRefs = ids.length > 0 && privateRefCount === ids.length;
-    const mentionsPrivateTerm =
-      containsPrivacyTerm(insight.title, cleanTerms) ||
-      containsPrivacyTerm(insight.claim, cleanTerms);
+    const publicIds = [];
+    let privateRefCount = 0;
+    for (const id of ids) {
+      if (privateEvidenceIds.has(id)) privateRefCount += 1;
+      else publicIds.push(id);
+    }
 
-    if (onlyPrivateRefs) {
+    if (ids.length > 0 && privateRefCount === ids.length) {
       excludedInsights.push({ id: insight.id, title: insight.title, reason: 'private_evidence_only' });
       continue;
     }
 
-    if (mentionsPrivateTerm) {
+    const redactedTitle = redactWithCompiled(insight.title, compiledTerms);
+    const redactedClaim = redactWithCompiled(insight.claim, compiledTerms);
+
+    if (redactedTitle.redactionCount > 0 || redactedClaim.redactionCount > 0) {
       shareableInsights.push({
         ...insight,
-        title: redactTerms(insight.title, cleanTerms).text,
-        claim: redactTerms(insight.claim, cleanTerms).text,
-        whyItMatters: redactTerms(insight.whyItMatters, cleanTerms).text,
-        honestyNote: redactTerms(insight.honestyNote, cleanTerms).text,
-        evidenceIds: ids.filter((id) => !privateEvidenceIds.has(id)),
+        title: redactedTitle.text,
+        claim: redactedClaim.text,
+        whyItMatters: redactWithCompiled(insight.whyItMatters, compiledTerms).text,
+        honestyNote: redactWithCompiled(insight.honestyNote, compiledTerms).text,
+        evidenceIds: publicIds,
       });
       continue;
     }
 
     shareableInsights.push({
       ...insight,
-      evidenceIds: ids.filter((id) => !privateEvidenceIds.has(id)),
+      evidenceIds: publicIds,
     });
   }
 

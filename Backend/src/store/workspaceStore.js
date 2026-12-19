@@ -1,17 +1,40 @@
 import { createHash, randomUUID } from 'node:crypto';
 
+const DEFAULT_MAX_WORKSPACES = 200;
+const DEFAULT_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+
 /**
- * In-memory workspace store with SHA-256 content-hash caching and stale-sync tracking.
- * Designed for fast zero-setup demos and clean testability.
+ * Bounded in-memory workspace store with TTL + LRU-style capacity eviction
+ * and cached SHA-256 evidence hashes to avoid redundant work and memory leaks.
  */
 export class WorkspaceStore {
-  constructor() {
+  constructor({ maxWorkspaces = DEFAULT_MAX_WORKSPACES, ttlMs = DEFAULT_TTL_MS } = {}) {
     /** @type {Map<string, object>} */
     this.workspaces = new Map();
+    this.maxWorkspaces = maxWorkspaces;
+    this.ttlMs = ttlMs;
+  }
+
+  /**
+   * Removes expired workspaces and enforces the max capacity cap (oldest updated first).
+   */
+  evictIfNeeded(now = Date.now()) {
+    for (const [id, ws] of this.workspaces.entries()) {
+      if (ws.lastAccessMs && now - ws.lastAccessMs > this.ttlMs) {
+        this.workspaces.delete(id);
+      }
+    }
+    while (this.workspaces.size >= this.maxWorkspaces) {
+      const oldestKey = this.workspaces.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.workspaces.delete(oldestKey);
+    }
   }
 
   create({ mode = 'personal', title, year = 2025, ownerId = null } = {}) {
+    this.evictIfNeeded();
     const id = `ws_${randomUUID().slice(0, 12)}`;
+    const nowIso = new Date().toISOString();
     const workspace = {
       id,
       ownerId,
@@ -23,6 +46,7 @@ export class WorkspaceStore {
       privacyTerms: [],
       analysis: null,
       analysisHash: null,
+      cachedEvidenceHash: null,
       revisions: [],
       chatHistory: [],
       plan: null,
@@ -30,15 +54,27 @@ export class WorkspaceStore {
       story: null,
       storyVerification: null,
       storyStale: false,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      lastAccessMs: Date.now(),
     };
     this.workspaces.set(id, workspace);
     return workspace;
   }
 
   get(id) {
-    return this.workspaces.get(id) || null;
+    const ws = this.workspaces.get(id) || null;
+    if (!ws) return null;
+    const now = Date.now();
+    if (ws.lastAccessMs && now - ws.lastAccessMs > this.ttlMs) {
+      this.workspaces.delete(id);
+      return null;
+    }
+    // Refresh LRU order & access timestamp
+    ws.lastAccessMs = now;
+    this.workspaces.delete(id);
+    this.workspaces.set(id, ws);
+    return ws;
   }
 
   mustGet(id) {
@@ -53,39 +89,60 @@ export class WorkspaceStore {
   }
 
   /**
-   * Deterministic hash of evidence + privacy state used to skip duplicate LLM analysis calls.
+   * Deterministic SHA-256 hash of evidence + privacy state, cached until touch() invalidates it.
    */
   computeEvidenceHash(ws) {
-    const payload = JSON.stringify({
-      mode: ws.mode,
-      evidence: ws.evidence.map((e) => ({ id: e.id, fp: e.fingerprint, p: e.isPrivate })),
-    });
-    return createHash('sha256').update(payload).digest('hex').slice(0, 20);
+    if (ws.cachedEvidenceHash) return ws.cachedEvidenceHash;
+    const hasher = createHash('sha256');
+    hasher.update(ws.mode);
+    hasher.update('|');
+    for (const e of ws.evidence) {
+      hasher.update(`${e.id}:${e.fingerprint}:${e.isPrivate ? 1 : 0};`);
+    }
+    const digest = hasher.digest('hex').slice(0, 20);
+    ws.cachedEvidenceHash = digest;
+    return digest;
   }
 
   touch(ws) {
     ws.updatedAt = new Date().toISOString();
+    ws.lastAccessMs = Date.now();
+    ws.cachedEvidenceHash = null;
   }
 
   listByOwner(ownerId) {
-    return [...this.workspaces.values()]
-      .filter((ws) => ws.ownerId && String(ws.ownerId) === String(ownerId))
-      .map((ws) => ({
-        id: ws.id,
-        title: ws.title,
-        mode: ws.mode,
-        year: ws.year,
-        evidenceCount: ws.evidence.length,
-        hasAnalysis: Boolean(ws.analysis),
-        updatedAt: ws.updatedAt,
-      }));
+    const now = Date.now();
+    const target = String(ownerId);
+    const results = [];
+    for (const ws of this.workspaces.values()) {
+      if (ws.lastAccessMs && now - ws.lastAccessMs > this.ttlMs) continue;
+      if (ws.ownerId && String(ws.ownerId) === target) {
+        results.push({
+          id: ws.id,
+          title: ws.title,
+          mode: ws.mode,
+          year: ws.year,
+          evidenceCount: ws.evidence.length,
+          hasAnalysis: Boolean(ws.analysis),
+          updatedAt: ws.updatedAt,
+        });
+      }
+    }
+    return results;
   }
 
   /**
-   * Returns a clean JSON snapshot for API responses (stripping internal fingerprints).
+   * Single-pass serialization stripping internal fingerprints and access timestamps.
    */
   serialize(ws) {
-    const privateCount = ws.evidence.filter((e) => e.isPrivate).length;
+    let privateCount = 0;
+    const evidence = new Array(ws.evidence.length);
+    for (let i = 0; i < ws.evidence.length; i += 1) {
+      const { fingerprint: _fp, ...rest } = ws.evidence[i];
+      if (rest.isPrivate) privateCount += 1;
+      evidence[i] = rest;
+    }
+
     return {
       id: ws.id,
       ownerId: ws.ownerId || null,
@@ -93,7 +150,7 @@ export class WorkspaceStore {
       title: ws.title,
       year: ws.year,
       sources: ws.sources,
-      evidence: ws.evidence.map(({ fingerprint: _fp, ...rest }) => rest),
+      evidence,
       stats: {
         sourceCount: ws.sources.length,
         evidenceCount: ws.evidence.length,
