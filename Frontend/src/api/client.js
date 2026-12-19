@@ -12,6 +12,30 @@ const API_BASE = rawApiOrigin
     : `${rawApiOrigin}/api`
   : '/api';
 
+const TOKEN_STORAGE_KEY = 'yearlens_jwt';
+
+export function getAuthToken() {
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setAuthToken(token) {
+  try {
+    if (token) localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    else localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // ignore storage restrictions
+  }
+}
+
+function authHeader() {
+  const token = getAuthToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 async function parseError(res) {
   try {
     const body = await res.json();
@@ -29,6 +53,7 @@ async function request(path, options = {}) {
     ...options,
     headers: {
       ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      ...authHeader(),
       ...(options.headers || {}),
     },
   });
@@ -39,6 +64,21 @@ async function request(path, options = {}) {
 export const api = {
   health() {
     return request('/health');
+  },
+  register(payload) {
+    return request('/auth/register', { method: 'POST', body: JSON.stringify(payload) });
+  },
+  login(payload) {
+    return request('/auth/login', { method: 'POST', body: JSON.stringify(payload) });
+  },
+  me() {
+    return request('/auth/me');
+  },
+  logout() {
+    return request('/auth/logout', { method: 'POST' });
+  },
+  myWorkspaces() {
+    return request('/workspaces/mine');
   },
   createWorkspace(payload = { mode: 'personal' }) {
     return request('/workspaces', { method: 'POST', body: JSON.stringify(payload) });
@@ -91,7 +131,7 @@ export const api = {
   async streamChat(id, payload, { onToken, onDone, onError }) {
     const res = await fetch(`${API_BASE}/workspaces/${id}/chat`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeader() },
       body: JSON.stringify({ ...payload, stream: true }),
     });
     if (!res.ok || !res.body) {
@@ -141,5 +181,20 @@ export const api = {
   },
   storyExportUrl(id, format = 'md') {
     return `${API_BASE}/workspaces/${id}/story/export?format=${encodeURIComponent(format)}`;
+  },
+  async fetchStoryExport(id, format = 'md') {
+    const res = await fetch(`${API_BASE}/workspaces/${id}/story/export?format=${encodeURIComponent(format)}`, {
+      headers: { ...authHeader() },
+    });
+    if (!res.ok) throw await parseError(res);
+    const blob = await res.blob();
+    const text = await blob.text();
+    const disposition = res.headers.get('content-disposition') || '';
+    const match = disposition.match(/filename="([^"]+)"/i);
+    return {
+      blob,
+      text,
+      filename: match ? match[1] : `yearlens-story.${format === 'html' ? 'html' : 'md'}`,
+    };
   },
 };

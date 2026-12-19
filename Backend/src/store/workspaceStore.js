@@ -10,10 +10,11 @@ export class WorkspaceStore {
     this.workspaces = new Map();
   }
 
-  create({ mode = 'personal', title, year = 2025 } = {}) {
+  create({ mode = 'personal', title, year = 2025, ownerId = null } = {}) {
     const id = `ws_${randomUUID().slice(0, 12)}`;
     const workspace = {
       id,
+      ownerId,
       mode,
       title: title || (mode === 'team' ? 'Team Year in Review' : 'My Year in Review'),
       year,
@@ -66,6 +67,20 @@ export class WorkspaceStore {
     ws.updatedAt = new Date().toISOString();
   }
 
+  listByOwner(ownerId) {
+    return [...this.workspaces.values()]
+      .filter((ws) => ws.ownerId && String(ws.ownerId) === String(ownerId))
+      .map((ws) => ({
+        id: ws.id,
+        title: ws.title,
+        mode: ws.mode,
+        year: ws.year,
+        evidenceCount: ws.evidence.length,
+        hasAnalysis: Boolean(ws.analysis),
+        updatedAt: ws.updatedAt,
+      }));
+  }
+
   /**
    * Returns a clean JSON snapshot for API responses (stripping internal fingerprints).
    */
@@ -73,6 +88,7 @@ export class WorkspaceStore {
     const privateCount = ws.evidence.filter((e) => e.isPrivate).length;
     return {
       id: ws.id,
+      ownerId: ws.ownerId || null,
       mode: ws.mode,
       title: ws.title,
       year: ws.year,

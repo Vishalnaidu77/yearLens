@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
+import { assertWorkspaceAccess, requireAuth } from '../middleware/auth.js';
 import { uploadMiddleware } from '../middleware/upload.js';
 import { assignEvidenceIds, parseSource } from '../parsers/index.js';
 import { PERSONAL_YEAR_SAMPLE } from '../sampleData/personalYear.js';
@@ -16,22 +17,29 @@ import { workspaceStore } from '../store/workspaceStore.js';
 export function createWorkspaceRouter(store = workspaceStore) {
   const router = Router();
 
-  // Create a new reflection workspace
+  // List workspaces owned by the signed-in user
+  router.get('/mine', requireAuth, (req, res) => {
+    res.json({ workspaces: store.listByOwner(req.user.id) });
+  });
+
+  // Create a new reflection workspace (associated with req.user if signed in)
   router.post('/', (req, res) => {
     const body = CreateWorkspaceSchema.parse(req.body || {});
-    const ws = store.create(body);
+    const ws = store.create({ ...body, ownerId: req.user?.id || null });
     res.status(201).json(store.serialize(ws));
   });
 
   // Fetch workspace snapshot
   router.get('/:id', (req, res) => {
     const ws = store.mustGet(req.params.id);
+    assertWorkspaceAccess(ws, req);
     res.json(store.serialize(ws));
   });
 
   // Load curated Personal or Team multi-source sample year
   router.post('/:id/sample', (req, res) => {
     const ws = store.mustGet(req.params.id);
+    assertWorkspaceAccess(ws, req);
     const { dataset } = LoadSampleSchema.parse(req.body || {});
     const sample = dataset === 'team' ? TEAM_YEAR_SAMPLE : PERSONAL_YEAR_SAMPLE;
 
@@ -81,6 +89,7 @@ export function createWorkspaceRouter(store = workspaceStore) {
   // Upload files (.md, .txt, .csv, .ics, .json) or ingest pasted text
   router.post('/:id/ingest', uploadMiddleware.array('files', 10), (req, res) => {
     const ws = store.mustGet(req.params.id);
+    assertWorkspaceAccess(ws, req);
     const files = Array.isArray(req.files) ? req.files : [];
     const results = [];
 
@@ -144,6 +153,7 @@ export function createWorkspaceRouter(store = workspaceStore) {
   // Toggle privacy on a single evidence item
   router.patch('/:id/evidence/:evId', (req, res) => {
     const ws = store.mustGet(req.params.id);
+    assertWorkspaceAccess(ws, req);
     const { isPrivate } = TogglePrivacySchema.parse(req.body || {});
     const item = ws.evidence.find((e) => e.id === req.params.evId);
     if (!item) {
@@ -166,6 +176,7 @@ export function createWorkspaceRouter(store = workspaceStore) {
   // Update custom redacted privacy terms
   router.patch('/:id/privacy-terms', (req, res) => {
     const ws = store.mustGet(req.params.id);
+    assertWorkspaceAccess(ws, req);
     const { terms } = PrivacyTermsSchema.parse(req.body || {});
     ws.privacyTerms = [...new Set(terms.map((t) => t.trim()).filter((t) => t.length >= 2))];
     if (ws.story) ws.storyStale = true;
@@ -176,6 +187,7 @@ export function createWorkspaceRouter(store = workspaceStore) {
   // Remove a source and its evidence items
   router.delete('/:id/sources/:sourceId', (req, res) => {
     const ws = store.mustGet(req.params.id);
+    assertWorkspaceAccess(ws, req);
     const exists = ws.sources.some((s) => s.id === req.params.sourceId);
     if (!exists) {
       const err = new Error(`Source "${req.params.sourceId}" not found.`);

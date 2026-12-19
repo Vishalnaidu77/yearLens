@@ -1,7 +1,11 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
+import { signAuthToken } from '../middleware/auth.js';
 import { WorkspaceStore } from '../store/workspaceStore.js';
+
+const testToken = signAuthToken({ id: 'usr_test1', email: 'maya@example.com', name: 'Maya', role: 'user' });
+const AUTH = `Bearer ${testToken}`;
 
 /**
  * Creates a deterministic mock LangChain chat model so full end-to-end API tests
@@ -125,6 +129,30 @@ function makeMockModelProvider({ leakPrivateInStory = false } = {}) {
 }
 
 describe('YearLens API end-to-end integration', () => {
+  it('blocks unauthenticated access to all workspace and AI endpoints with 401', async () => {
+    const store = new WorkspaceStore();
+    const app = createApp({ store, modelProvider: makeMockModelProvider() });
+
+    await request(app).get('/api/health').expect(200);
+
+    const checks = [
+      request(app).post('/api/workspaces').send({ mode: 'personal' }),
+      request(app).get('/api/workspaces/mine'),
+      request(app).get('/api/workspaces/ws_any'),
+      request(app).post('/api/workspaces/ws_any/sample').send({ dataset: 'personal' }),
+      request(app).post('/api/workspaces/ws_any/ingest').send({ title: 'x', content: 'y' }),
+      request(app).post('/api/workspaces/ws_any/analyze').send({}),
+      request(app).post('/api/workspaces/ws_any/chat').send({ question: 'hi' }),
+      request(app).post('/api/workspaces/ws_any/plan').send({}),
+      request(app).post('/api/workspaces/ws_any/story').send({}),
+      request(app).get('/api/workspaces/ws_any/story/export?format=md'),
+    ];
+    for (const reqPromise of checks) {
+      const res = await reqPromise.expect(401);
+      expect(res.body.code).toBe('AUTH_REQUIRED');
+    }
+  });
+
   it('runs the full connected 5-stage workflow with mocked LangChain provider', async () => {
     const store = new WorkspaceStore();
     const app = createApp({ store, modelProvider: makeMockModelProvider() });
@@ -133,44 +161,46 @@ describe('YearLens API end-to-end integration', () => {
     expect(health.body.status).toBe('ok');
 
     // 1. Create workspace & load personal sample
-    const created = await request(app).post('/api/workspaces').send({ mode: 'personal' }).expect(201);
+    const created = await request(app).post('/api/workspaces').set('Authorization', AUTH).send({ mode: 'personal' }).expect(201);
     const wsId = created.body.id;
 
-    const sampled = await request(app).post(`/api/workspaces/${wsId}/sample`).send({ dataset: 'personal' }).expect(200);
+    const sampled = await request(app).post(`/api/workspaces/${wsId}/sample`).set('Authorization', AUTH).send({ dataset: 'personal' }).expect(200);
     expect(sampled.body.stats.evidenceCount).toBeGreaterThan(15);
     expect(sampled.body.stats.privateCount).toBeGreaterThan(0);
 
     // Reject disallowed file upload extension
     await request(app)
       .post(`/api/workspaces/${wsId}/ingest`)
+      .set('Authorization', AUTH)
       .attach('files', Buffer.from('binary'), 'malware.exe')
       .expect(400);
 
     // 2. Analyze + verify caching & citation stripping
-    const firstAnalyze = await request(app).post(`/api/workspaces/${wsId}/analyze`).send({}).expect(200);
+    const firstAnalyze = await request(app).post(`/api/workspaces/${wsId}/analyze`).set('Authorization', AUTH).send({}).expect(200);
     expect(firstAnalyze.body.cached).toBe(false);
     expect(firstAnalyze.body.analysis.droppedCitationsCount).toBe(1);
     const aug = firstAnalyze.body.analysis.monthlyPulse.find((m) => m.month === '2025-08');
     expect(aug.dataCoverage).toBe('none');
     expect(aug.energyScore).toBeNull();
 
-    const cachedAnalyze = await request(app).post(`/api/workspaces/${wsId}/analyze`).send({}).expect(200);
+    const cachedAnalyze = await request(app).post(`/api/workspaces/${wsId}/analyze`).set('Authorization', AUTH).send({}).expect(200);
     expect(cachedAnalyze.body.cached).toBe(true);
 
     // 3. Generate Plan & Story
-    const planRes = await request(app).post(`/api/workspaces/${wsId}/plan`).send({ style: 'lighter' }).expect(200);
+    const planRes = await request(app).post(`/api/workspaces/${wsId}/plan`).set('Authorization', AUTH).send({ style: 'lighter' }).expect(200);
     expect(planRes.body.plan.themes).toHaveLength(1);
 
-    const storyRes = await request(app).post(`/api/workspaces/${wsId}/story`).send({ tone: 'public' }).expect(200);
+    const storyRes = await request(app).post(`/api/workspaces/${wsId}/story`).set('Authorization', AUTH).send({ tone: 'public' }).expect(200);
     expect(storyRes.body.verification.verified).toBe(true);
 
     // Safe HTML export includes CSP meta header
-    const htmlExport = await request(app).get(`/api/workspaces/${wsId}/story/export?format=html`).expect(200);
+    const htmlExport = await request(app).get(`/api/workspaces/${wsId}/story/export?format=html`).set('Authorization', AUTH).expect(200);
     expect(htmlExport.text).toContain("Content-Security-Policy");
 
     // 4. Challenge insight -> marks plan & story stale + appends revision log
     const chalRes = await request(app)
       .post(`/api/workspaces/${wsId}/insights/ins_001/challenge`)
+      .set('Authorization', AUTH)
       .send({ challenge: 'Scope expansion was the real trigger in March.' })
       .expect(200);
     expect(chalRes.body.insight.status).toBe('reshaped');
@@ -181,12 +211,14 @@ describe('YearLens API end-to-end integration', () => {
     // 5. Chat JSON & SSE streaming
     const chatRes = await request(app)
       .post(`/api/workspaces/${wsId}/chat`)
+      .set('Authorization', AUTH)
       .send({ question: 'Which month drained me most?', stream: false })
       .expect(200);
     expect(chatRes.body.assistantMessage.evidenceIds).toContain('ev_003');
 
     const streamRes = await request(app)
       .post(`/api/workspaces/${wsId}/chat`)
+      .set('Authorization', AUTH)
       .send({ question: 'Quick summary?', stream: true })
       .expect(200);
     expect(streamRes.text).toContain('event: token');
@@ -197,14 +229,14 @@ describe('YearLens API end-to-end integration', () => {
     const store = new WorkspaceStore();
     const app = createApp({ store, modelProvider: makeMockModelProvider({ leakPrivateInStory: true }) });
 
-    const created = await request(app).post('/api/workspaces').send({ mode: 'personal' }).expect(201);
+    const created = await request(app).post('/api/workspaces').set('Authorization', AUTH).send({ mode: 'personal' }).expect(201);
     const wsId = created.body.id;
-    await request(app).post(`/api/workspaces/${wsId}/sample`).send({ dataset: 'personal' }).expect(200);
+    await request(app).post(`/api/workspaces/${wsId}/sample`).set('Authorization', AUTH).send({ dataset: 'personal' }).expect(200);
 
-    const storyRes = await request(app).post(`/api/workspaces/${wsId}/story`).send({ tone: 'public' }).expect(200);
+    const storyRes = await request(app).post(`/api/workspaces/${wsId}/story`).set('Authorization', AUTH).send({ tone: 'public' }).expect(200);
     expect(storyRes.body.verification.verified).toBe(false);
 
-    await request(app).get(`/api/workspaces/${wsId}/story/export?format=html`).expect(409);
+    await request(app).get(`/api/workspaces/${wsId}/story/export?format=html`).set('Authorization', AUTH).expect(409);
   });
 
   it('allows CORS preflight OPTIONS requests from the deployed Vercel origin', async () => {
@@ -225,7 +257,7 @@ describe('YearLens API end-to-end integration', () => {
     const store = new WorkspaceStore();
     const app = createApp({ store, modelProvider: makeMockModelProvider() });
 
-    const res = await request(app).get('/api/workspaces/ws_missing123').expect(404);
+    const res = await request(app).get('/api/workspaces/ws_missing123').set('Authorization', AUTH).expect(404);
     expect(res.body.code).toBe('WORKSPACE_NOT_FOUND');
   });
 });

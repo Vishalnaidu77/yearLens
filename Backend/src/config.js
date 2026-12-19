@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
@@ -13,13 +14,16 @@ const EnvSchema = z.object({
   OPENROUTER_FALLBACK_MODEL: z.string().optional().default('meta-llama/llama-3.3-70b-instruct'),
   OPENROUTER_SITE_URL: z.string().default('http://localhost:5173'),
   OPENROUTER_APP_NAME: z.string().default('YearLens'),
+  MONGO_URI: z.string().optional().default(''),
+  JWT_SECRET: z.string().optional().default(''),
+  JWT_EXPIRES_IN: z.string().min(1).default('7d'),
   MAX_UPLOAD_MB: z.coerce.number().positive().max(25).default(5),
   MAX_CONTEXT_TOKENS: z.coerce.number().int().min(2000).max(120000).default(24000),
 });
 
 /**
  * Loads and validates runtime configuration from environment variables.
- * Never logs or exposes secret API keys.
+ * Never logs or exposes secret API keys or credentials.
  */
 export function loadConfig(env = process.env) {
   const parsed = EnvSchema.safeParse(env);
@@ -33,6 +37,9 @@ export function loadConfig(env = process.env) {
     .filter(Boolean);
   const frontendOrigins = [...new Set([...envOrigins, 'https://yearlens.vercel.app'])];
 
+  const configuredJwtSecret = data.JWT_SECRET.trim();
+  const jwtSecret = configuredJwtSecret || randomBytes(48).toString('hex');
+
   return {
     port: data.PORT,
     nodeEnv: data.NODE_ENV,
@@ -43,6 +50,10 @@ export function loadConfig(env = process.env) {
     openRouterFallbackModel: data.OPENROUTER_FALLBACK_MODEL.trim(),
     openRouterSiteUrl: data.OPENROUTER_SITE_URL,
     openRouterAppName: data.OPENROUTER_APP_NAME,
+    mongoUri: data.MONGO_URI.trim(),
+    jwtSecret,
+    jwtSecretConfigured: Boolean(configuredJwtSecret),
+    jwtExpiresIn: data.JWT_EXPIRES_IN.trim(),
     maxUploadBytes: Math.round(data.MAX_UPLOAD_MB * 1024 * 1024),
     maxContextTokens: data.MAX_CONTEXT_TOKENS,
   };

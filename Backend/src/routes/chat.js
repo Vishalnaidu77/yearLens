@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { assertWorkspaceAccess } from '../middleware/auth.js';
 import { aiRateLimiter } from '../middleware/rateLimit.js';
 import { ChatRequestSchema } from '../schemas/api.js';
 import { askWorkspace, streamAskWorkspace } from '../services/chatService.js';
@@ -9,6 +10,7 @@ export function createChatRouter({ store = workspaceStore, modelProvider } = {})
 
   router.post('/:id/chat', aiRateLimiter, async (req, res) => {
     const ws = store.mustGet(req.params.id);
+    assertWorkspaceAccess(ws, req);
     const { question, focusInsightId, stream } = ChatRequestSchema.parse(req.body || {});
     const model = modelProvider ? modelProvider('chat', { streaming: stream }) : undefined;
 

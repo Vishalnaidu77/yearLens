@@ -40,12 +40,28 @@ export function StoryView() {
       return;
     }
     try {
-      const res = await fetch(api.storyExportUrl(workspace.id, 'md'));
-      const md = await res.text();
-      await navigator.clipboard.writeText(md);
+      const { text } = await api.fetchStoryExport(workspace.id, 'md');
+      await navigator.clipboard.writeText(text);
       notify('Markdown story copied to clipboard!', 'success');
     } catch {
       notify('Could not copy automatically. Use the Download Markdown button.', 'error');
+    }
+  }
+
+  async function handleDownload(format) {
+    if (!workspace.story || exportBlocked) return;
+    try {
+      const { blob, filename } = await api.fetchStoryExport(workspace.id, format);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      notify(err.message || 'Export failed.', 'error');
     }
   }
 
@@ -132,24 +148,14 @@ export function StoryView() {
                 <Copy size={14} aria-hidden="true" />
                 <span>Copy Markdown</span>
               </button>
-              <a
-                className="btn btn-sm"
-                href={exportBlocked ? undefined : api.storyExportUrl(workspace.id, 'md')}
-                aria-disabled={exportBlocked}
-                style={{ textDecoration: 'none', pointerEvents: exportBlocked ? 'none' : 'auto', opacity: exportBlocked ? 0.55 : 1 }}
-              >
+              <button type="button" className="btn btn-sm" onClick={() => handleDownload('md')} disabled={exportBlocked}>
                 <Download size={14} aria-hidden="true" />
                 <span>Download .md</span>
-              </a>
-              <a
-                className="btn btn-sm"
-                href={exportBlocked ? undefined : api.storyExportUrl(workspace.id, 'html')}
-                aria-disabled={exportBlocked}
-                style={{ textDecoration: 'none', pointerEvents: exportBlocked ? 'none' : 'auto', opacity: exportBlocked ? 0.55 : 1 }}
-              >
+              </button>
+              <button type="button" className="btn btn-sm" onClick={() => handleDownload('html')} disabled={exportBlocked}>
                 <Download size={14} aria-hidden="true" />
                 <span>Download Safe HTML</span>
-              </a>
+              </button>
               <button type="button" className="btn btn-sm" onClick={() => window.print()} disabled={exportBlocked}>
                 <Printer size={14} aria-hidden="true" />
                 <span>Print / PDF</span>

@@ -1,16 +1,28 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api } from '../api/client.js';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { api, getAuthToken, setAuthToken } from '../api/client.js';
+import { STAGE_PATHS, stageFromPath } from '../navigation.js';
 
 const WorkspaceContext = createContext(null);
 
 /**
- * Provides synced workspace state, active stage navigation, evidence drawer,
- * challenge modal, and accessible toast notifications across all 5 stages.
+ * Provides synced workspace state, JWT auth state, active stage navigation,
+ * evidence drawer, challenge modal, and accessible toast notifications.
  */
 export function WorkspaceProvider({ children }) {
   const [health, setHealth] = useState(null);
+  const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState('login');
   const [workspace, setWorkspace] = useState(null);
-  const [stage, setStage] = useState('ingest');
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const stage = stageFromPath(pathname);
+  const setStage = useCallback((nextStage) => {
+    const path = STAGE_PATHS[nextStage];
+    if (path) navigate(path);
+  }, [navigate]);
   const [loadingMap, setLoadingMap] = useState({});
   const [drawerEvidenceId, setDrawerEvidenceId] = useState(null);
   const [challengeTarget, setChallengeTarget] = useState(null);
@@ -50,21 +62,101 @@ export function WorkspaceProvider({ children }) {
     let active = true;
     (async () => {
       try {
-        const [h, ws] = await Promise.all([
-          api.health().catch(() => null),
-          api.createWorkspace({ mode: 'personal' }),
+        const storedToken = getAuthToken();
+        const healthPromise = api.health().catch(() => null);
+
+        if (!storedToken) {
+          const h = await healthPromise;
+          if (!active) return;
+          setHealth(h);
+          setUser(null);
+          setWorkspace(null);
+          setAuthReady(true);
+          return;
+        }
+
+        const [h, currentUser] = await Promise.all([
+          healthPromise,
+          api
+            .me()
+            .then((r) => r.user)
+            .catch(() => {
+              setAuthToken('');
+              return null;
+            }),
         ]);
+
         if (!active) return;
         setHealth(h);
-        setWorkspace(ws);
+        setUser(currentUser);
+
+        if (currentUser) {
+          const ws = await api.createWorkspace({ mode: 'personal' });
+          if (!active) return;
+          setWorkspace(ws);
+        } else {
+          setWorkspace(null);
+        }
       } catch (err) {
         if (!active) return;
-        notify(err.message || 'Could not reach YearLens Backend. Start Backend on port 3001.', 'error');
+        notify(err.message || 'Could not reach YearLens Backend. Start Backend server.', 'error');
+      } finally {
+        if (active) setAuthReady(true);
       }
     })();
     return () => {
       active = false;
     };
+  }, [notify]);
+
+  const openAuth = useCallback((mode = 'login') => {
+    setAuthMode(mode);
+    setAuthOpen(true);
+  }, []);
+
+  const closeAuth = useCallback(() => {
+    setAuthOpen(false);
+  }, []);
+
+  const login = useCallback(
+    async (credentials) => {
+      const res = await api.login(credentials);
+      setAuthToken(res.token);
+      setUser(res.user);
+      const ws = await api.createWorkspace({ mode: workspace?.mode || 'personal' });
+      setWorkspace(ws);
+      notify(`Welcome back, ${res.user.name}!`, 'success');
+      return res.user;
+    },
+    [workspace?.mode, notify]
+  );
+
+  const register = useCallback(
+    async (payload) => {
+      const res = await api.register(payload);
+      setAuthToken(res.token);
+      setUser(res.user);
+      const ws = await api.createWorkspace({ mode: workspace?.mode || 'personal' });
+      setWorkspace(ws);
+      notify(`Account created — welcome, ${res.user.name}!`, 'success');
+      return res.user;
+    },
+    [workspace?.mode, notify]
+  );
+
+  const logout = useCallback(async () => {
+    try {
+      await api.logout();
+    } catch {
+      // stateless logout; clear local token regardless
+    }
+    setAuthToken('');
+    setUser(null);
+    setWorkspace(null);
+    setDrawerEvidenceId(null);
+    setChallengeTarget(null);
+    setFocusInsightForChat(null);
+    notify('Signed out.', 'info');
   }, [notify]);
 
   const evidenceById = useMemo(() => {
@@ -86,7 +178,7 @@ export function WorkspaceProvider({ children }) {
   const askAboutInsight = useCallback((insight) => {
     setFocusInsightForChat(insight);
     setStage('chat');
-  }, []);
+  }, [setStage]);
 
   /**
    * Transparently recovers from Render server restarts/sleep by creating a fresh
@@ -115,6 +207,16 @@ export function WorkspaceProvider({ children }) {
 
   const value = {
     health,
+    user,
+    authReady,
+    authOpen,
+    authMode,
+    setAuthMode,
+    openAuth,
+    closeAuth,
+    login,
+    register,
+    logout,
     workspace,
     setWorkspace,
     withWorkspaceRecovery,

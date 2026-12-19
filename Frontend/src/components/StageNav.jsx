@@ -1,8 +1,10 @@
+import { NavLink } from 'react-router-dom';
 import { useWorkspace } from '../context/WorkspaceContext.jsx';
+import { STAGE_PATHS } from '../navigation.js';
 import { STAGES } from './stages.js';
 
 export function StageNav() {
-  const { stage, setStage, workspace } = useWorkspace();
+  const { stage, workspace } = useWorkspace();
 
   function statusFor(id) {
     if (!workspace) return null;
@@ -21,18 +23,18 @@ export function StageNav() {
         const st = statusFor(s.id);
         const Icon = s.icon;
         return (
-          <button
+          <NavLink
             key={s.id}
-            type="button"
+            to={STAGE_PATHS[s.id]}
+            end
             className={`stage-tab${isActive ? ' active' : ''}`}
             aria-current={isActive ? 'step' : undefined}
-            onClick={() => setStage(s.id)}
           >
             <Icon className="stage-icon" size={19} strokeWidth={1.8} aria-hidden="true" />
             <span>{s.label}</span>
             {st === 'done' && <span className="stage-dot done" title="Ready" aria-label="ready" />}
             {st === 'stale' && <span className="stage-dot" title="Update available" aria-label="needs refresh" />}
-          </button>
+          </NavLink>
         );
       })}
     </nav>

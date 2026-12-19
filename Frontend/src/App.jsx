@@ -1,4 +1,7 @@
-import { AlertTriangle, CheckCircle2, LockKeyhole, PanelTop } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, LockKeyhole, LogIn, LogOut, PanelTop, User } from 'lucide-react';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthModal } from './components/AuthModal.jsx';
+import { BrandMark } from './components/BrandMark.jsx';
 import { ChallengeModal } from './components/ChallengeModal.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
 import { EvidenceDrawer } from './components/EvidenceDrawer.jsx';
@@ -6,38 +9,55 @@ import { StageNav } from './components/StageNav.jsx';
 import { STAGES } from './components/stages.js';
 import { ToastContainer } from './components/Toast.jsx';
 import { WorkspaceProvider, useWorkspace } from './context/WorkspaceContext.jsx';
+import { STAGE_PATHS } from './navigation.js';
 import { ChatView } from './features/chat/ChatView.jsx';
+import { AuthPage } from './features/auth/AuthPage.jsx';
 import { IngestView } from './features/ingest/IngestView.jsx';
 import { InsightsView } from './features/insights/InsightsView.jsx';
 import { PlanView } from './features/plan/PlanView.jsx';
 import { StoryView } from './features/story/StoryView.jsx';
+import { LandingView } from './features/landing/LandingView.jsx';
 
-function BrandMark() {
+function AuthGate() {
   return (
-    <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
-      <circle cx="20" cy="20" r="13" stroke="currentColor" strokeWidth="1.7" />
-      <ellipse cx="20" cy="20" rx="7" ry="13" transform="rotate(42 20 20)" stroke="currentColor" strokeWidth="1.7" />
-      <path d="M10 28L30 12" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-      <circle cx="20" cy="20" r="2.4" fill="currentColor" />
-    </svg>
+    <section className="card stack" style={{ maxWidth: 560, margin: '2rem auto', alignItems: 'flex-start' }}>
+      <div className="badge badge-strong">
+        <LockKeyhole size={13} aria-hidden="true" />
+        <span>Protected Workspace</span>
+      </div>
+      <h1 className="section-title">Sign in to use YearLens</h1>
+      <p className="section-lead">
+        All year-in-review uploads, AI analysis, Q&amp;A, plans, and shareable stories are private to your account.
+        Sign in or create a free account to start reflecting securely.
+      </p>
+      <div className="row">
+        <Link className="btn btn-primary" to="/login" style={{ textDecoration: 'none' }}>
+          <LogIn size={15} aria-hidden="true" />
+          <span>Sign In</span>
+        </Link>
+        <Link className="btn btn-secondary" to="/register" style={{ textDecoration: 'none' }}>
+          <span>Create Account</span>
+        </Link>
+      </div>
+    </section>
   );
 }
 
 function WorkspaceShell() {
-  const { health, workspace, stage } = useWorkspace();
+  const { health, user, authReady, openAuth, logout, workspace, stage } = useWorkspace();
   const currentStage = STAGES.find((item) => item.id === stage);
 
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Skip to content</a>
       <aside className="workspace-rail no-print">
-        <div className="brand">
+        <Link className="brand" to="/" aria-label="YearLens home">
           <div className="brand-mark"><BrandMark /></div>
           <div>
             <div className="brand-title">YearLens</div>
             <div className="brand-sub">Year-in-review analyst</div>
           </div>
-        </div>
+        </Link>
 
         <div className="rail-navigation">
           <p className="rail-label">Reflection workflow</p>
@@ -71,16 +91,47 @@ function WorkspaceShell() {
             ) : (
               <span className="ai-pill warn"><AlertTriangle size={14} aria-hidden="true" /> Backend offline</span>
             )}
+            {user ? (
+              <div className="row" style={{ gap: '0.4rem' }}>
+                <span className="ai-pill ok" title={user.email}>
+                  <User size={14} aria-hidden="true" />
+                  <span>{user.name}</span>
+                </span>
+                <button type="button" className="btn btn-sm" onClick={logout} aria-label="Sign out">
+                  <LogOut size={14} aria-hidden="true" />
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            ) : (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => openAuth('login')}>
+                <LogIn size={14} aria-hidden="true" />
+                <span>Sign In</span>
+              </button>
+            )}
           </div>
         </header>
 
         <main id="main-content" className="main-content">
           <div className="container">
-            {stage === 'ingest' && <IngestView />}
-            {stage === 'insights' && <InsightsView />}
-            {stage === 'chat' && <ChatView />}
-            {stage === 'plan' && <PlanView />}
-            {stage === 'story' && <StoryView />}
+            {!authReady ? (
+              <div className="card">
+                <p className="row">
+                  <span className="spinner" aria-hidden="true" />
+                  <span>Checking session…</span>
+                </p>
+              </div>
+            ) : !user ? (
+              <AuthGate />
+            ) : (
+              <Routes>
+                <Route path={STAGE_PATHS.ingest} element={<IngestView />} />
+                <Route path={STAGE_PATHS.insights} element={<InsightsView />} />
+                <Route path={STAGE_PATHS.chat} element={<ChatView />} />
+                <Route path={STAGE_PATHS.plan} element={<PlanView />} />
+                <Route path={STAGE_PATHS.story} element={<StoryView />} />
+                <Route path="*" element={<Navigate to={STAGE_PATHS.ingest} replace />} />
+              </Routes>
+            )}
           </div>
         </main>
 
@@ -92,6 +143,7 @@ function WorkspaceShell() {
 
       <EvidenceDrawer />
       <ChallengeModal />
+      <AuthModal />
       <ToastContainer />
     </div>
   );
@@ -101,7 +153,12 @@ export default function App() {
   return (
     <ErrorBoundary>
       <WorkspaceProvider>
-        <WorkspaceShell />
+        <Routes>
+          <Route path="/" element={<LandingView />} />
+          <Route path="/login" element={<AuthPage mode="login" />} />
+          <Route path="/register" element={<AuthPage mode="register" />} />
+          <Route path="*" element={<WorkspaceShell />} />
+        </Routes>
       </WorkspaceProvider>
     </ErrorBoundary>
   );

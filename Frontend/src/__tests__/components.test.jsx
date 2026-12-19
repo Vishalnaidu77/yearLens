@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConfidenceBadge } from '../components/ConfidenceBadge.jsx';
 import { PrivacyBadge } from '../components/PrivacyBadge.jsx';
@@ -47,9 +48,11 @@ describe('YearLens core UI components', () => {
       { month: '2025-08', label: 'Aug', energyScore: null, dataCoverage: 'none', evidenceCount: 0, summary: 'No entries recorded.', evidenceIds: [] },
     ];
     render(
-      <WorkspaceProvider>
-        <PulseChart monthlyPulse={pulse} />
-      </WorkspaceProvider>
+      <MemoryRouter>
+        <WorkspaceProvider>
+          <PulseChart monthlyPulse={pulse} />
+        </WorkspaceProvider>
+      </MemoryRouter>
     );
 
     const augBtn = screen.getByRole('button', { name: /Aug: no recorded data/i });

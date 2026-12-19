@@ -3,8 +3,10 @@ import express from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { config } from './config.js';
+import { requireAuth } from './middleware/auth.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createAnalysisRouter } from './routes/analysis.js';
+import { createAuthRouter } from './routes/auth.js';
 import { createChatRouter } from './routes/chat.js';
 import { healthRouter } from './routes/health.js';
 import { createPlanRouter } from './routes/plan.js';
@@ -15,7 +17,7 @@ import { workspaceStore } from './store/workspaceStore.js';
 /**
  * Express app factory accepting optional store & modelProvider overrides for clean testing.
  */
-export function createApp({ store = workspaceStore, modelProvider } = {}) {
+export function createApp({ store = workspaceStore, modelProvider, authOptions } = {}) {
   const app = express();
 
   app.disable('x-powered-by');
@@ -43,12 +45,16 @@ export function createApp({ store = workspaceStore, modelProvider } = {}) {
 
   app.use(express.json({ limit: '1mb' }));
 
+  // Public routes
   app.use('/api/health', healthRouter);
-  app.use('/api/workspaces', createWorkspaceRouter(store));
-  app.use('/api/workspaces', createAnalysisRouter({ store, modelProvider }));
-  app.use('/api/workspaces', createChatRouter({ store, modelProvider }));
-  app.use('/api/workspaces', createPlanRouter({ store, modelProvider }));
-  app.use('/api/workspaces', createStoryRouter({ store, modelProvider }));
+  app.use('/api/auth', createAuthRouter(authOptions));
+
+  // Protected routes — valid JWT required for all workspace & AI endpoints
+  app.use('/api/workspaces', requireAuth, createWorkspaceRouter(store));
+  app.use('/api/workspaces', requireAuth, createAnalysisRouter({ store, modelProvider }));
+  app.use('/api/workspaces', requireAuth, createChatRouter({ store, modelProvider }));
+  app.use('/api/workspaces', requireAuth, createPlanRouter({ store, modelProvider }));
+  app.use('/api/workspaces', requireAuth, createStoryRouter({ store, modelProvider }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

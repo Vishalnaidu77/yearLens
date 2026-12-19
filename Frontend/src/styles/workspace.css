@@ -78,6 +78,7 @@
 }
 
 .stage-tab {
+  text-decoration: none;
   position: relative;
   width: 100%;
   min-height: 44px;

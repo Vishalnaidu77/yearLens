@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { assertWorkspaceAccess } from '../middleware/auth.js';
 import { aiRateLimiter } from '../middleware/rateLimit.js';
 import { GenerateStorySchema } from '../schemas/api.js';
 import { generateWorkspaceStory, renderStoryHtml, renderStoryMarkdown } from '../services/storyService.js';
@@ -9,6 +10,7 @@ export function createStoryRouter({ store = workspaceStore, modelProvider } = {}
 
   router.post('/:id/story', aiRateLimiter, async (req, res) => {
     const ws = store.mustGet(req.params.id);
+    assertWorkspaceAccess(ws, req);
     const { tone, includeTitle } = GenerateStorySchema.parse(req.body || {});
     const model = modelProvider ? modelProvider('story') : undefined;
     const result = await generateWorkspaceStory({ store, workspace: ws, tone, includeTitle, model });
@@ -17,6 +19,7 @@ export function createStoryRouter({ store = workspaceStore, modelProvider } = {}
 
   router.get('/:id/story/export', (req, res) => {
     const ws = store.mustGet(req.params.id);
+    assertWorkspaceAccess(ws, req);
     if (!ws.story) {
       const err = new Error('Generate a shareable story before exporting.');
       err.status = 400;
