@@ -88,10 +88,36 @@ export function WorkspaceProvider({ children }) {
     setStage('chat');
   }, []);
 
+  /**
+   * Transparently recovers from Render server restarts/sleep by creating a fresh
+   * workspace and retrying the operation once if the old workspace ID is gone.
+   */
+  const withWorkspaceRecovery = useCallback(
+    async (operation) => {
+      const currentId = workspace?.id;
+      try {
+        if (!currentId) throw Object.assign(new Error('Missing workspace'), { code: 'WORKSPACE_NOT_FOUND' });
+        return await operation(currentId);
+      } catch (err) {
+        const isMissingWorkspace =
+          err?.code === 'WORKSPACE_NOT_FOUND' ||
+          (err?.status === 404 && /workspace.*not found/i.test(String(err?.message || '')));
+        if (!isMissingWorkspace) throw err;
+
+        const fresh = await api.createWorkspace({ mode: workspace?.mode || 'personal' });
+        setWorkspace(fresh);
+        notify('Session refreshed after server restart — retrying your action…', 'info');
+        return operation(fresh.id);
+      }
+    },
+    [workspace?.id, workspace?.mode, notify]
+  );
+
   const value = {
     health,
     workspace,
     setWorkspace,
+    withWorkspaceRecovery,
     stage,
     setStage,
     loadingMap,

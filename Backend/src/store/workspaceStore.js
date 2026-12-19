@@ -43,8 +43,9 @@ export class WorkspaceStore {
   mustGet(id) {
     const ws = this.get(id);
     if (!ws) {
-      const err = new Error(`Workspace "${id}" not found.`);
+      const err = new Error(`Workspace "${id}" not found. The server may have restarted — create a new workspace and retry.`);
       err.status = 404;
+      err.code = 'WORKSPACE_NOT_FOUND';
       throw err;
     }
     return ws;

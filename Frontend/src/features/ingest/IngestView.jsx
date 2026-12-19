@@ -4,7 +4,7 @@ import { api } from '../../api/client.js';
 import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 
 export function IngestView() {
-  const { workspace, setWorkspace, setStage, loadingMap, setBusy, notify, openEvidence } = useWorkspace();
+  const { workspace, setWorkspace, withWorkspaceRecovery, setStage, loadingMap, setBusy, notify, openEvidence } = useWorkspace();
   const [dragOver, setDragOver] = useState(false);
   const [uploadPrivate, setUploadPrivate] = useState(false);
   const [pasteTitle, setPasteTitle] = useState('');
@@ -29,7 +29,7 @@ export function IngestView() {
   async function handleSample(dataset) {
     setBusy('sample', true);
     try {
-      const ws = await api.loadSample(workspace.id, dataset);
+      const ws = await withWorkspaceRecovery((wsId) => api.loadSample(wsId, dataset));
       setWorkspace(ws);
       notify(`Loaded ${dataset === 'team' ? 'Team Product Squad' : 'Personal Solo Engineer'} sample year (${ws.stats.evidenceCount} entries).`, 'success');
     } catch (err) {
@@ -44,7 +44,7 @@ export function IngestView() {
     if (!files.length) return;
     setBusy('upload', true);
     try {
-      const res = await api.uploadFiles(workspace.id, files, uploadPrivate);
+      const res = await withWorkspaceRecovery((wsId) => api.uploadFiles(wsId, files, uploadPrivate));
       setWorkspace(res.workspace);
       const totalAdded = res.ingested.reduce((acc, r) => acc + r.added, 0);
       const totalDupes = res.ingested.reduce((acc, r) => acc + r.duplicatesSkipped, 0);
@@ -62,12 +62,14 @@ export function IngestView() {
     if (!pasteContent.trim()) return;
     setBusy('paste', true);
     try {
-      const res = await api.ingestPaste(workspace.id, {
-        title: pasteTitle.trim() || 'Pasted Reflection Note',
-        sourceType: pasteType,
-        content: pasteContent.trim(),
-        isPrivate: pastePrivate,
-      });
+      const res = await withWorkspaceRecovery((wsId) =>
+        api.ingestPaste(wsId, {
+          title: pasteTitle.trim() || 'Pasted Reflection Note',
+          sourceType: pasteType,
+          content: pasteContent.trim(),
+          isPrivate: pastePrivate,
+        })
+      );
       setWorkspace(res.workspace);
       setPasteTitle('');
       setPasteContent('');

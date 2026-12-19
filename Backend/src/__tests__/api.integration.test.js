@@ -220,4 +220,12 @@ describe('YearLens API end-to-end integration', () => {
 
     expect(preflight.headers['access-control-allow-origin']).toBe('https://yearlens.vercel.app');
   });
+
+  it('returns 404 WORKSPACE_NOT_FOUND for an unknown workspace ID', async () => {
+    const store = new WorkspaceStore();
+    const app = createApp({ store, modelProvider: makeMockModelProvider() });
+
+    const res = await request(app).get('/api/workspaces/ws_missing123').expect(404);
+    expect(res.body.code).toBe('WORKSPACE_NOT_FOUND');
+  });
 });
