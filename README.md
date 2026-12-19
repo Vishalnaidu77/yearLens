@@ -10,6 +10,14 @@ YearLens transforms heterogeneous personal or team artifacts (journal notes, mar
 4. **Year-Ahead Plan** — Realistic themes, small experiments, and *Stop / Protect / Watch* guardrails linked strictly to active/reshaped insights (auto-flagged when insights change).
 5. **Shareable Story** — Dual-layer privacy-enforced narrative generation (pre-prompt stripping + post-generation leak verifier), owner-only Privacy Audit, safe Markdown / CSP-hardened HTML export, and Print-to-PDF.
 
+## Live Deployment
+
+- **Frontend (Vercel):** https://yearlens.vercel.app
+- **Backend API (Render):** https://yearlens.onrender.com
+- **Health Check:** https://yearlens.onrender.com/api/health
+
+> _Note: Render's free tier may take ~20–40 seconds to wake on the first request after inactivity._
+
 ## Quick Start
 
 ### 1. Backend (`Backend/`)
